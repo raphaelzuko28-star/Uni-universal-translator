@@ -1085,11 +1085,12 @@ const ImageStore = {
   async url(ref) {
     const key = ref.replace(/^idb:/, '');
     if (this.urls.has(key)) return this.urls.get(key);
-    const blob = await this.get(ref); if (!blob) return null;
+    const blob = await this.getAny(ref); if (!blob) return null;
     const u = URL.createObjectURL(blob); this.urls.set(key, u); return u;
   },
+  async getAny(ref) { let b = null; try { b = await this.get(ref); } catch (e) { b = null; } if (!b && Cloud.on()) b = await Cloud.fetchImage(String(ref).replace(/^idb:/, '')); return b || null; },
   async toBase64(ref) {
-    const blob = await this.get(ref); if (!blob) return null;
+    const blob = await this.getAny(ref); if (!blob) return null;
     return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res({ data: String(fr.result).split(',')[1], type: blob.type || 'image/jpeg' }); fr.onerror = rej; fr.readAsDataURL(blob); });
   }
 };
@@ -1149,7 +1150,7 @@ function baseData() {
       contact: { address: 'Douala, Cameroun', phone: '', whatsapp: '', email: '', hours: 'Lun – Sam, 7h – 19h' },
       social: { facebook: '', instagram: '', linkedin: '', tiktok: '' },
       payment: { momo: '', om: '', name: '' },
-      auth: { firebaseKey: '' }
+      auth: { firebaseKey: '', projectId: '' }
     }
   };
 }
@@ -1193,7 +1194,8 @@ const Store = {
     d.settings.contact = Object.assign(baseData().settings.contact, d.settings.contact || {});
     d.settings.social = Object.assign(baseData().settings.social, d.settings.social || {});
     d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
-    d.settings.auth = Object.assign({ firebaseKey: '' }, d.settings.auth || {});
+    d.settings.auth = Object.assign({ firebaseKey: '', projectId: '' }, d.settings.auth || {});
+    d.settings.contact.email = '';
     if (!['new', 'demo', 'live'].includes(d.mode)) d.mode = 'live';
     const dedupe = arr => { const seen = new Set(); return arr.filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id)); };
     ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => { d[k] = dedupe(d[k]); });
@@ -1201,10 +1203,11 @@ const Store = {
     d.products.forEach(p => { p.price = Number(p.price) || 0; p.quantity = Math.max(0, Number(p.quantity) || 0); p.views = Number(p.views) || 0; p.sold = Number(p.sold) || 0; if (!p.status) p.status = 'active'; if (!Array.isArray(p.images)) p.images = p.image ? [p.image] : []; if (!Array.isArray(p.likes)) p.likes = []; if (!p.harvestedAt) p.harvestedAt = p.createdAt; if (!p.storage) p.storage = defaultStorage(p.category, p.name); });
     d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' }; });
   },
-  save() {
+  saveLocal() {
     try { LS.setItem(CONFIG.storageKey, JSON.stringify(this.data)); }
     catch (e) { toast("Enregistrement impossible : l'espace de stockage du navigateur est plein ou bloqué.", 'error'); }
   },
+  save() { this.saveLocal(); Cloud.schedule(); },
   allIds() {
     const d = this.data, s = new Set();
     ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => d[k].forEach(x => s.add(x.id)));
@@ -1258,7 +1261,7 @@ const FB_ERR = {
   API: 'Clé Firebase invalide : vérifiez-la dans Administration → Paramètres.', 'API_KEY_INVALID': 'Clé Firebase invalide : vérifiez-la dans Administration → Paramètres.'
 };
 const FBAuth = {
-  key() { return ((Store.data.settings || {}).auth || {}).firebaseKey || ''; },
+  key() { return CLOUD_CONFIG.apiKey || ((Store.data.settings || {}).auth || {}).firebaseKey || ''; },
   on() { return !!this.key(); },
   async call(method, body, key) {
     let r;
@@ -1276,7 +1279,432 @@ const FBAuth = {
   changePw(idToken, password) { return this.call('update', { idToken, password, returnSecureToken: true }); },
   test(key, email) { return this.call('createAuthUri', { identifier: email, continueUri: 'https://localhost' }, key); }
 };
+/* =========================================================================
+   BASE DE DONNÉES PARTAGÉE — Cloud Firestore (API REST officielle de Google)
+   Produits, commandes, avis, signalements et photos sont enregistrés en ligne :
+   tout le monde voit les mêmes données. La clé API Web et l'ID du projet Firebase
+   sont des identifiants publics (pas des secrets) : la sécurité est assurée par les
+   « règles de sécurité » Firestore (FIRESTORE_RULES ci-dessous) et par la connexion.
+   ========================================================================= */
+const CLOUD_CONFIG = { apiKey: '', projectId: '' }; // GF-CLOUD-CONFIG
+const SITE_EMAIL = ''; // email public affiché sur la page Contact (vide = aucun email affiché)
+
+const FIRESTORE_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.uid; }
+    function ownerDoc() { return /databases/$(database)/documents/config/owner; }
+    function isAdmin() { return signedIn() && exists(ownerDoc()) && get(ownerDoc()).data.uid == me(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /config/owner {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == me();
+    }
+    match /config/site {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isAdmin() || (signedIn() && uid == me()
+        && request.resource.data.role in ['buyer', 'producer'] && request.resource.data.status == 'active');
+      allow update: if isAdmin() || (signedIn() && uid == me()
+        && request.resource.data.role in ['buyer', 'producer'] && !changed().hasAny(['status']));
+      allow delete: if isAdmin() || (signedIn() && uid == me());
+    }
+    match /private/{uid} {
+      allow read, write: if isAdmin() || (signedIn() && uid == me());
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.producerId == me();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.producerId == me() && request.resource.data.producerId == me())
+        || (signedIn() && changed().hasOnly(['likes', 'views', 'quantity', 'sold']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.producerId == me());
+    }
+    match /orders/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow create: if signedIn() && request.resource.data.buyerId == me();
+      allow update: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me())
+        && !changed().hasAny(['buyerId', 'producerId']));
+      allow delete: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+    }
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.userId == me() || isAdmin());
+      allow create: if signedIn();
+      allow update, delete: if signedIn() && (resource.data.userId == me() || isAdmin());
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.userId == me();
+      allow update, delete: if isAdmin() || (signedIn() && (resource.data.userId == me()
+        || get(/databases/$(database)/documents/products/$(resource.data.productId)).data.producerId == me()));
+    }
+    match /reports/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == me());
+      allow create: if signedIn() && request.resource.data.userId == me();
+      allow update, delete: if isAdmin();
+    }
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'email', 'subject', 'message', 'read', 'at'])
+        && request.resource.data.message is string && request.resource.data.message.size() < 3000;
+      allow read, update, delete: if isAdmin();
+    }
+    match /images/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == me());
+    }
+  }
+}`;
+
+/* Comparaison stable (ordre des clés ignoré) et empreinte courte, pour savoir ce qui a changé. */
+function stableStr(v) {
+  if (v === undefined) return 'null';
+  if (v === null || typeof v !== 'object') return JSON.stringify(typeof v === 'number' && !isFinite(v) ? null : v);
+  if (Array.isArray(v)) return '[' + v.map(stableStr).join(',') + ']';
+  return '{' + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort().map(k => JSON.stringify(k) + ':' + stableStr(v[k])).join(',') + '}';
+}
+function hash53(s) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+/* Conversion entre objets JavaScript et format des documents Firestore. */
+const FS = {
+  enc(v) {
+    if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return { nullValue: null };
+    if (typeof v === 'boolean') return { booleanValue: v };
+    if (typeof v === 'number') return Number.isSafeInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    if (typeof v === 'string') return { stringValue: v };
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(x => FS.enc(x)) } };
+    if (typeof v === 'object') return { mapValue: { fields: FS.fields(v) } };
+    return { nullValue: null };
+  },
+  fields(o) { const f = {}; Object.keys(o).forEach(k => { if (o[k] !== undefined && typeof o[k] !== 'function') f[k] = FS.enc(o[k]); }); return f; },
+  dec(v) {
+    if (!v) return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return Number(v.doubleValue);
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('timestampValue' in v) return Date.parse(v.timestampValue);
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(x => FS.dec(x));
+    if ('mapValue' in v) return FS.obj(v.mapValue.fields);
+    if ('bytesValue' in v) return v.bytesValue;
+    return null;
+  },
+  obj(fields) { const o = {}; Object.keys(fields || {}).forEach(k => { o[k] = FS.dec(fields[k]); }); return o; }
+};
+function blobToB64(blob) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(blob); }); }
+
+const Cloud = {
+  COLS: ['products', 'orders', 'notifications', 'reports', 'messages', 'reviews'],
+  PRIVATE_COLS: ['orders', 'notifications', 'reports', 'messages'],
+  SECRET: ['password', 'salt', 'fbVerified', 'fbUid'],
+  snap: {}, tok: null, owner: undefined, chain: Promise.resolve(), timer: null, uploaded: new Set(), fetching: new Map(),
+  status: 'off', lastErr: '', lastSync: 0, denied: 0,
+  cfg() {
+    const a = (Store.data && Store.data.settings && Store.data.settings.auth) || {};
+    return { apiKey: CLOUD_CONFIG.apiKey || a.firebaseKey || '', projectId: CLOUD_CONFIG.projectId || a.projectId || '' };
+  },
+  on() { const c = this.cfg(); return !!(c.apiKey && c.projectId); },
+  base(pid) { return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(pid || this.cfg().projectId)}/databases/(default)/documents`; },
+  init() {
+    try { this.tok = JSON.parse(LS.getItem('gf_cloud_tok') || 'null'); } catch (e) { this.tok = null; }
+    try { this.snap = JSON.parse(LS.getItem('gf_cloud_snap') || '{}') || {}; } catch (e) { this.snap = {}; }
+    try { this.uploaded = new Set(JSON.parse(LS.getItem('gf_cloud_up') || '[]')); } catch (e) { this.uploaded = new Set(); }
+  },
+  saveSnap() { try { LS.setItem('gf_cloud_snap', JSON.stringify(this.snap)); LS.setItem('gf_cloud_up', JSON.stringify([...this.uploaded].slice(-3000))); } catch (e) { /* stockage plein */ } },
+  /* ---- jetons de connexion (renouvelés automatiquement) ---- */
+  setTok(r, verified = true) {
+    this.tok = { uid: r.localId || r.user_id, idToken: r.idToken || r.id_token, refreshToken: r.refreshToken || r.refresh_token, exp: Date.now() + (Number(r.expiresIn || r.expires_in || 3600) - 120) * 1000, verified: !!verified };
+    try { LS.setItem('gf_cloud_tok', JSON.stringify(this.tok)); } catch (e) { /* ignore */ }
+  },
+  clearTok() { this.tok = null; try { LS.removeItem('gf_cloud_tok'); } catch (e) { /* ignore */ } },
+  async idToken() {
+    const t = this.tok; if (!t) return null;
+    if (Date.now() < t.exp) return t.idToken;
+    let r;
+    try { r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(this.cfg().apiKey), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(t.refreshToken) }); }
+    catch (e) { return null; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (r.status === 400 || r.status === 403) this.clearTok(); return null; }
+    this.setTok(j, t.verified); return this.tok.idToken;
+  },
+  /* ---- requêtes REST ---- */
+  async req(method, path, body, auth = true, pid) {
+    const headers = { 'Content-Type': 'application/json' };
+    const t = auth ? await this.idToken() : null; if (t) headers.Authorization = 'Bearer ' + t;
+    let r;
+    try { r = await fetch(this.base(pid) + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { const err = new Error('Pas de connexion internet.'); err.code = 'NETWORK'; throw err; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const err = new Error((j.error && j.error.message) || ('Erreur ' + r.status)); err.code = (j.error && j.error.status) || String(r.status); err.http = r.status;
+      if (Array.isArray(j) && j[0] && j[0].error) { err.message = j[0].error.message; err.code = j[0].error.status; }
+      throw err;
+    }
+    if (Array.isArray(j) && j[0] && j[0].error) { const err = new Error(j[0].error.message); err.code = j[0].error.status; throw err; }
+    return j;
+  },
+  async get(path) {
+    try { const d = await this.req('GET', '/' + path); return d && d.name ? { id: d.name.split('/').pop(), o: FS.obj(d.fields) } : null; }
+    catch (e) { if (e.http === 404 && !/database/i.test(e.message)) return null; throw e; }
+  },
+  async list(col) {
+    const out = []; let pt = '';
+    do {
+      const j = await this.req('GET', `/${col}?pageSize=300${pt ? '&pageToken=' + encodeURIComponent(pt) : ''}`);
+      (j.documents || []).forEach(d => out.push({ id: d.name.split('/').pop(), o: FS.obj(d.fields) }));
+      pt = j.nextPageToken || '';
+    } while (pt);
+    return out;
+  },
+  async query(col, field, value) {
+    const j = await this.req('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: FS.enc(value) } }, limit: 2000 } });
+    return (Array.isArray(j) ? j : []).filter(x => x.document).map(x => ({ id: x.document.name.split('/').pop(), o: FS.obj(x.document.fields) }));
+  },
+  /* ---- correspondance données locales <-> documents ---- */
+  hashes(o) { const h = {}; Object.keys(o || {}).forEach(k => { if (o[k] !== undefined && typeof o[k] !== 'function') h[k] = hash53(stableStr(o[k])); }); return h; },
+  privField(u, k) { return k === 'email' || (u.role !== 'producer' && ['whatsapp', 'phone', 'location', 'momo', 'om'].includes(k)); },
+  splitUser(u) { const pub = {}, priv = {}; Object.keys(u).forEach(k => { if (this.SECRET.includes(k) || u[k] === undefined) return; if (this.privField(u, k)) priv[k] = u[k]; else pub[k] = u[k]; }); return { pub, priv }; },
+  meId() { return this.tok && this.tok.verified ? this.tok.uid : null; },
+  amAdmin() { const me = this.meId(); return !!(me && this.owner === me); },
+  localDocs() {
+    const d = Store.data, m = new Map(), me = this.meId(), admin = this.amAdmin();
+    this.COLS.forEach(c => d[c].forEach(x => m.set(c + '/' + x.id, x)));
+    d.users.forEach(u => {
+      const s = this.splitUser(u); m.set('users/' + u.id, s.pub);
+      if (u.id === me || (admin && (this.snap['private/' + u.id] || u.email))) m.set('private/' + u.id, s.priv);
+    });
+    if (admin) { const st = Object.assign({}, d.settings); delete st.auth; m.set('config/site', st); }
+    return m;
+  },
+  /* ---- envoi des modifications ---- */
+  schedule() { if (!this.on()) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push().catch(() => { /* réessai plus tard */ }), 400); },
+  run(fn) { const p = this.chain.then(() => fn()); this.chain = p.catch(() => { /* erreur déjà traitée */ }); return p; },
+  push() { return this.run(() => this._push()); },
+  pull() { return this.run(() => this._pull()); },
+  async _push() {
+    if (!this.on()) return;
+    const me = this.meId();
+    if (me && this.owner === undefined) { const ow = await this.get('config/owner'); this.owner = ow ? ow.o.uid : null; }
+    if (me && this.owner === null) {
+      const u = Store.user(me);
+      if (u && u.role === 'admin') {
+        try { await this.req('PATCH', '/config/owner?currentDocument.exists=false', { fields: FS.fields({ uid: me, at: Date.now() }) }); this.owner = me; Store.data.mode = 'live'; Store.saveLocal(); }
+        catch (e) { if (e.code === 'NETWORK') throw e; const ow = await this.get('config/owner').catch(() => null); this.owner = ow ? ow.o.uid : null; }
+      }
+    }
+    const local = this.localDocs(), writes = [];
+    local.forEach((obj, path) => {
+      if (!me && !(path.startsWith('messages/') && !this.snap[path])) return;
+      const h = this.hashes(obj), s = this.snap[path];
+      if (!s) { writes.push({ path, obj, h, create: true }); return; }
+      const fields = Object.keys(h).filter(k => h[k] !== s[k]).concat(Object.keys(s).filter(k => !(k in h)));
+      if (fields.length) writes.push({ path, obj, h, fields });
+    });
+    if (me) Object.keys(this.snap).forEach(path => { const c = path.split('/')[0]; if (!local.has(path) && (this.COLS.includes(c) || c === 'users')) writes.push({ path, del: true }); });
+    const rank = p => p.startsWith('config/') ? 0 : p.startsWith('users/') ? 1 : p.startsWith('private/') ? 2 : 3;
+    writes.sort((a, b) => rank(a.path) - rank(b.path));
+    let removedLocal = false;
+    try {
+      for (const w of writes) { if (await this.write(w)) removedLocal = true; }
+      this.status = 'ok'; this.lastErr = ''; this.lastSync = Date.now();
+    } catch (e) {
+      this.status = e.code === 'NETWORK' ? 'offline' : 'error'; this.lastErr = e.message;
+      if (e.code === 'NETWORK') setTimeout(() => this.schedule(), 15000);
+    } finally { this.saveSnap(); }
+    if (removedLocal) { Store.saveLocal(); refreshIfIdle(); }
+    if (this.denied) {
+      this.denied = 0; toast('Certaines modifications ont été refusées par le serveur et ont été annulées.', 'warn');
+      setTimeout(() => this.pull().then(refreshIfIdle).catch(() => { /* hors ligne */ }), 50);
+    }
+  },
+  /* Écrit un document. Renvoie true si un élément local a été retiré (supprimé ailleurs). */
+  async write(w) {
+    const [col, id] = w.path.split('/'), url = `/${col}/${encodeURIComponent(id)}`;
+    try {
+      if (w.del) {
+        await this.req('DELETE', url);
+        if (col === 'users') { await this.req('DELETE', `/private/${encodeURIComponent(id)}`).catch(() => { /* ignore */ }); delete this.snap['private/' + id]; }
+        delete this.snap[w.path]; return false;
+      }
+      if (this.meId()) await this.uploadImages(w.obj);
+      const mask = fields => fields.map(f => 'updateMask.fieldPaths=' + encodeURIComponent(/^[A-Za-z_][A-Za-z0-9_]*$/.test(f) ? f : '`' + f.replace(/[`\\]/g, '\\$&') + '`')).join('&');
+      if (w.create) {
+        try { await this.req('PATCH', url + '?currentDocument.exists=false', { fields: FS.fields(w.obj) }, !!this.meId() || col !== 'messages'); }
+        catch (e) { if (e.code !== 'ALREADY_EXISTS') throw e; await this.req('PATCH', url + '?' + mask(Object.keys(w.obj)), { fields: FS.fields(w.obj) }); }
+      } else {
+        const part = {}; w.fields.forEach(f => { if (w.obj[f] !== undefined) part[f] = w.obj[f]; });
+        await this.req('PATCH', url + '?' + mask(w.fields) + '&currentDocument.exists=true', { fields: FS.fields(part) });
+      }
+      this.snap[w.path] = w.h; return false;
+    } catch (e) {
+      if (e.code === 'NETWORK') throw e;
+      if (!w.create && (e.code === 'NOT_FOUND' || e.code === 'FAILED_PRECONDITION')) {
+        /* Supprimé entre-temps par quelqu'un d'autre. */
+        delete this.snap[w.path];
+        if (this.COLS.includes(col)) Store.data[col] = Store.data[col].filter(x => x.id !== id);
+        if (col === 'users') Store.data.users = Store.data.users.filter(x => x.id !== id);
+        return true;
+      }
+      /* Refusé par les règles de sécurité : on n'insiste pas, la prochaine lecture rétablit l'état du serveur. */
+      console.warn('GreenFlow cloud :', w.path, e.message);
+      this.snap[w.path] = w.h || {}; this.denied++; return false;
+    }
+  },
+  /* ---- photos : stockées dans Firestore (collection images), copie locale dans IndexedDB ---- */
+  refsIn(obj) { const out = new Set(), re = /"idb:(img_[A-Za-z0-9]+)"/g, s = JSON.stringify(obj); let m; while ((m = re.exec(s))) out.add(m[1]); return [...out]; },
+  async uploadImages(obj) {
+    for (const key of this.refsIn(obj)) {
+      if (this.uploaded.has(key)) continue;
+      let blob = null; try { blob = await ImageStore.get('idb:' + key); } catch (e) { blob = null; }
+      if (!blob) continue;
+      try { if (blob.size > 650000) blob = await compressImage(blob, 1200, 0.72); if (blob.size > 900000) blob = await compressImage(blob, 900, 0.6); } catch (e) { /* on envoie tel quel */ }
+      const data = await blobToB64(blob);
+      try { await this.req('PATCH', `/images/${key}?currentDocument.exists=false`, { fields: { owner: { stringValue: this.meId() }, type: { stringValue: blob.type || 'image/jpeg' }, data: { bytesValue: data }, at: { integerValue: String(Date.now()) } } }); }
+      catch (e) { if (e.code !== 'ALREADY_EXISTS' && e.code !== 'PERMISSION_DENIED') throw e; }
+      this.uploaded.add(key);
+    }
+  },
+  fetchImage(key) {
+    if (!this.on()) return Promise.resolve(null);
+    if (this.fetching.has(key)) return this.fetching.get(key);
+    const p = (async () => {
+      let j = null; try { j = await this.req('GET', '/images/' + encodeURIComponent(key), null, false); } catch (e) { return null; }
+      if (!j || !j.fields || !j.fields.data || !j.fields.data.bytesValue) return null;
+      const bin = atob(j.fields.data.bytesValue), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const blob = new Blob([arr], { type: (j.fields.type && j.fields.type.stringValue) || 'image/jpeg' });
+      try { await ImageStore.tx('readwrite', st => st.put(blob, key)); } catch (e) { /* cache indisponible */ }
+      this.uploaded.add(key); return blob;
+    })();
+    this.fetching.set(key, p); p.finally(() => this.fetching.delete(key)); return p;
+  },
+  deleteImage(ref) { const key = String(ref).replace(/^idb:/, ''); this.uploaded.delete(key); if (this.on() && this.meId()) this.req('DELETE', '/images/' + encodeURIComponent(key)).catch(() => { /* ignore */ }); },
+  /* ---- lecture des données du serveur ---- */
+  async _pull() {
+    if (!this.on()) return false;
+    const fp = () => hash53(stableStr([Store.data.users, Store.data.products, Store.data.orders, Store.data.notifications, Store.data.reviews, Store.data.reports, Store.data.messages, Store.data.settings, Store.data.mode]));
+    const before = fp();
+    if (this.tok) await this.idToken();
+    const sess = Auth.sessionId();
+    if (sess && (!this.tok || this.tok.uid !== sess || !this.tok.verified)) Auth.logout();
+    const me = this.meId();
+    let users, products, reviews, site, owner;
+    try { [users, products, reviews, site, owner] = await Promise.all([this.list('users'), this.list('products'), this.list('reviews'), this.get('config/site'), this.get('config/owner')]); }
+    catch (e) { this.status = e.code === 'NETWORK' ? 'offline' : 'error'; this.lastErr = e.message; throw e; }
+    this.owner = owner ? owner.o.uid : null;
+    const admin = !!(me && this.owner === me);
+    let priv = [], orders = [], notifs = [], reports = [], messages = [];
+    if (me) {
+      if (admin) [priv, orders, reports, messages, notifs] = await Promise.all([this.list('private'), this.list('orders'), this.list('reports'), this.list('messages'), this.query('notifications', 'userId', me)]);
+      else {
+        const [p1, a, b, r, n] = await Promise.all([this.get('private/' + me), this.query('orders', 'buyerId', me), this.query('orders', 'producerId', me), this.query('reports', 'userId', me), this.query('notifications', 'userId', me)]);
+        priv = p1 ? [p1] : []; const seen = new Set(); orders = a.concat(b).filter(x => !seen.has(x.id) && seen.add(x.id)); reports = r; notifs = n;
+      }
+    }
+    const d = Store.data;
+    this.mergeUsers(users, priv, me);
+    this.mergeCol('products', products); this.mergeCol('reviews', reviews);
+    this.mergeCol('orders', orders); this.mergeCol('notifications', notifs); this.mergeCol('reports', reports); this.mergeCol('messages', messages);
+    if (site) {
+      const st = Object.assign({}, d.settings); delete st.auth;
+      const o = this.applyPending('config/site', site.o, admin ? st : null);
+      d.settings = Object.assign(d.settings, o, { auth: d.settings.auth });
+    }
+    d.settings.contact.email = '';
+    d.mode = this.owner ? 'live' : 'new';
+    Store.repair(); Store.saveLocal(); this.saveSnap();
+    this.status = 'ok'; this.lastErr = ''; this.lastSync = Date.now();
+    return fp() !== before;
+  },
+  applyPending(path, o, l) {
+    const s = this.snap[path];
+    if (this.meId() && l && s) {
+      const lh = this.hashes(l);
+      Object.keys(lh).forEach(k => { if (lh[k] !== s[k]) o[k] = l[k]; });
+      Object.keys(s).forEach(k => { if (!(k in lh)) delete o[k]; });
+    }
+    this.snap[path] = this.hashes(o); return o;
+  },
+  mergeCol(key, server) {
+    const d = Store.data, byId = new Map(d[key].map(x => [x.id, x])), seen = new Set(), out = [];
+    server.forEach(({ id, o }) => { o.id = id; seen.add(id); out.push(this.applyPending(key + '/' + id, o, byId.get(id))); });
+    d[key].forEach(l => { if (seen.has(l.id)) return; const path = key + '/' + l.id; if (this.snap[path]) delete this.snap[path]; else out.push(l); });
+    out.sort((a, b) => (b.createdAt || b.at || 0) - (a.createdAt || a.at || 0));
+    d[key] = out;
+  },
+  mergeUsers(server, priv, me) {
+    const d = Store.data, byId = new Map(d.users.map(u => [u.id, u])), pmap = new Map(priv.map(p => [p.id, p.o])), seen = new Set(), out = [];
+    server.forEach(({ id, o }) => {
+      seen.add(id); o.id = id;
+      const l = byId.get(id), ls = l ? this.splitUser(l) : null;
+      const pub = this.applyPending('users/' + id, o, ls && ls.pub);
+      let pv = {};
+      if (pmap.has(id)) pv = this.applyPending('private/' + id, pmap.get(id), ls && ls.priv);
+      else if (l && id === me) pv = ls.priv;
+      const u = Object.assign({}, pub, pv);
+      if (l && (id === me || pmap.has(id))) this.SECRET.forEach(k => { if (k in l) u[k] = l[k]; });
+      if (typeof u.email !== 'string') u.email = '';
+      out.push(u);
+    });
+    d.users.forEach(l => { if (seen.has(l.id)) return; const path = 'users/' + l.id; if (this.snap[path]) { delete this.snap[path]; delete this.snap['private/' + l.id]; } else out.push(l); });
+    d.users = out;
+  },
+  /* À la déconnexion : on retire de l'appareil les données privées venues du serveur. */
+  forgetPrivate() {
+    const d = Store.data;
+    this.PRIVATE_COLS.forEach(k => { d[k] = d[k].filter(x => { const p = k + '/' + x.id; if (this.snap[p]) { delete this.snap[p]; return false; } return true; }); });
+    d.users.forEach(u => {
+      if (!this.snap['users/' + u.id]) return;
+      Object.keys(u).forEach(k => { if (this.privField(u, k)) u[k] = ''; });
+      this.SECRET.forEach(k => { delete u[k]; });
+    });
+    Object.keys(this.snap).forEach(p => { if (p.startsWith('private/')) delete this.snap[p]; });
+    Store.saveLocal(); this.saveSnap();
+  },
+  /* Un compte créé sur cet appareil avant la base partagée prend l'identifiant de son compte email. */
+  rekey(oldId, newId) {
+    if (!oldId || !newId || oldId === newId) return;
+    Store.data = JSON.parse(JSON.stringify(Store.data).split('"' + oldId + '"').join('"' + newId + '"'));
+    if (Auth.sessionId() === oldId) Auth.setSession(newId);
+    Store.repair(); Store.saveLocal();
+  },
+  /* Vérifie que la base répond et que les règles sont publiées (paramètres admin). */
+  async check(pid, idToken) {
+    let r;
+    try { r = await fetch(this.base(pid) + '/config/owner', { headers: idToken ? { Authorization: 'Bearer ' + idToken } : {} }); }
+    catch (e) { throw new Error('Pas de connexion internet.'); }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return { owner: FS.obj(j.fields).uid || null };
+    const msg = (j.error && j.error.message) || '';
+    if (r.status === 404 && /database/i.test(msg)) throw new Error("La base Firestore n'existe pas encore : créez-la dans la console Firebase (Firestore Database → Créer une base de données).");
+    if (r.status === 404 && /project/i.test(msg)) throw new Error("ID de projet introuvable : copiez l'« ID du projet » dans Paramètres du projet.");
+    if (r.status === 404) return { owner: null };
+    if (r.status === 403 && /disabled|not been used|has not been/i.test(msg)) throw new Error("L'API Firestore n'est pas activée pour ce projet : créez la base Firestore dans la console Firebase.");
+    if (r.status === 403) throw new Error('Accès refusé : copiez les règles de sécurité GreenFlow dans Firestore → Règles, puis cliquez sur « Publier ».');
+    throw new Error(msg || 'Erreur ' + r.status);
+  }
+};
+/* Rafraîchit l'écran après une synchronisation, sans effacer un formulaire en cours de saisie. */
+function refreshIfIdle() {
+  const a = document.activeElement, h = parseHash();
+  const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  const formPage = ['register', 'login', 'contact', 'ai'].includes(h.name) || (h.name === 'dashboard' && ['product-form', 'profile'].includes(h.param)) || (h.name === 'admin' && h.param === 'settings');
+  if (typing || formPage || $('#modal-root').innerHTML) { try { renderChrome(); } catch (e) { /* ignore */ } return; }
+  render();
+}
+
 const Auth = {
+  sessionId() { try { const s = JSON.parse(LS.getItem(CONFIG.sessionKey) || 'null'); return s && s.userId || null; } catch (e) { return null; } },
   current() {
     let s = null; try { s = JSON.parse(LS.getItem(CONFIG.sessionKey) || 'null'); } catch (e) { s = null; }
     if (!s || !s.userId) return null;
@@ -1299,19 +1727,36 @@ const Auth = {
       }
       if (['EMAIL_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS'].includes(e.code) && local && !local.fbVerified && await checkPw(local, password)) {
         /* Compte créé avant l'activation de la vérification : on le relie à l'email. */
-        try { const su = await FBAuth.signUp(em, password); local.fbUid = su.localId; Store.save(); await FBAuth.sendVerify(su.idToken); UI.pendingVerify = { email: em, idToken: su.idToken }; return { error: `Nous avons envoyé un lien de vérification à ${em}. Ouvrez-le (pensez aux spams), puis reconnectez-vous.`, verify: true, field: 'email' }; }
+        try { const su = await FBAuth.signUp(em, password); local.fbUid = su.localId; if (Cloud.on()) { Cloud.rekey(local.id, su.localId); Cloud.setTok(su, false); } Store.save(); await FBAuth.sendVerify(su.idToken); UI.pendingVerify = { email: em, idToken: su.idToken }; return { error: `Nous avons envoyé un lien de vérification à ${em}. Ouvrez-le (pensez aux spams), puis reconnectez-vous.`, verify: true, field: 'email' }; }
         catch (e2) { if (e2.code !== 'EMAIL_EXISTS') return { error: e2.message }; }
       }
       return { error: e.code === 'EMAIL_NOT_FOUND' ? "Aucun compte n'utilise cet email. Créez un compte." : e.message, field: e.code === 'EMAIL_NOT_FOUND' ? 'email' : 'password' };
     }
     let ok = false; try { ok = await FBAuth.verified(res.idToken); } catch (e) { return { error: e.message }; }
     if (!ok) { UI.pendingVerify = { email: em, idToken: res.idToken }; return { error: "Votre email n'est pas encore vérifié. Ouvrez le lien reçu par email (pensez aux spams), puis reconnectez-vous.", verify: true, field: 'email' }; }
+    if (Cloud.on()) return this.loginCloud(res, em, password, local);
     let u = local;
     if (!u) { u = await this.createUser({ role: 'buyer', name: em.split('@')[0], email: em, password, whatsapp: '', location: '' }); notifyAdmins('Nouvel inscrit', `${u.email} s'est connecté pour la première fois sur cet appareil.`, '#/admin/users', 'fa-user-plus'); }
     if (u.status !== 'active') return { error: 'Ce compte a été suspendu par un administrateur.' };
     u.fbUid = res.localId; u.fbVerified = true;
     if (!await checkPw(u, password)) { u.salt = newSalt(); u.password = await hashPw(password, u.salt); }
     Store.save(); this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
+  },
+  /* Connexion avec la base partagée : le profil est lu (ou créé) en ligne. */
+  async loginCloud(res, em, password, local) {
+    const uid = res.localId;
+    Cloud.setTok(res, true);
+    if (local && local.id !== uid) Cloud.rekey(local.id, uid);
+    try { await Cloud.pull(); } catch (e) { if (e.code !== 'NETWORK') { Cloud.clearTok(); return { error: 'Base de données indisponible : ' + e.message }; } }
+    let u = Store.user(uid);
+    if (!u) { u = await this.createUser({ id: uid, role: 'buyer', name: em.split('@')[0], email: em, password, whatsapp: '', location: '' }); notifyAdmins('Nouvel inscrit', `${u.name} a rejoint GreenFlow.`, '#/admin/users', 'fa-user-plus'); }
+    if (u.status !== 'active') { Cloud.clearTok(); return { error: 'Ce compte a été suspendu par un administrateur.' }; }
+    if (!u.email) u.email = em;
+    u.fbUid = uid; u.fbVerified = true;
+    if (!await checkPw(u, password)) { u.salt = newSalt(); u.password = await hashPw(password, u.salt); }
+    this.setSession(u.id); Cart.mergeGuest(u.id); Store.save();
+    try { await Cloud.push(); await Cloud.pull(); } catch (e) { /* hors ligne : envoi plus tard */ }
+    return { user: Store.user(uid) || u };
   },
   async loginLocal(email, password) {
     const em = String(email || '').trim().toLowerCase();
@@ -1323,11 +1768,11 @@ const Auth = {
     this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
   },
   setSession(userId) { try { LS.setItem(CONFIG.sessionKey, JSON.stringify({ userId, at: Date.now() })); } catch (e) { /* bloqué */ } },
-  logout() { try { LS.removeItem(CONFIG.sessionKey); } catch (e) { /* ignore */ } },
+  logout() { try { LS.removeItem(CONFIG.sessionKey); } catch (e) { /* ignore */ } if (Cloud.on() && Cloud.tok) { Cloud.clearTok(); Cloud.forgetPrivate(); } },
   displayName(u) { return u ? (u.role === 'producer' && u.farmName ? u.farmName : u.name) : ''; },
-  async createUser({ role, name, email, password, whatsapp, location, farmName }) {
+  async createUser({ id, role, name, email, password, whatsapp, location, farmName }) {
     const salt = newSalt();
-    const u = { id: Store.newId('u'), role, name, email: email.toLowerCase(), salt, password: await hashPw(password, salt), phone: whatsapp || '', whatsapp: whatsapp || '', location, createdAt: Date.now(), status: 'active', subscription: { plan: 'basic' }, following: [], avatar: '', cover: '' };
+    const u = { id: id || Store.newId('u'), role, name, email: email.toLowerCase(), salt, password: await hashPw(password, salt), phone: whatsapp || '', whatsapp: whatsapp || '', location, createdAt: Date.now(), status: 'active', subscription: { plan: 'basic' }, following: [], avatar: '', cover: '' };
     if (role === 'producer') { u.farmName = farmName; u.bio = ''; }
     Store.data.users.push(u); return u;
   }
@@ -1558,7 +2003,7 @@ function renderFooter() {
         ${c.address ? `<li><i class="fa-solid fa-location-dot"></i>&nbsp; ${esc(c.address)}</li>` : ''}
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
-        ${isEmail(c.email) ? `<li><a href="mailto:${esc(c.email)}"><i class="fa-solid fa-envelope"></i>&nbsp; ${esc(c.email)}</a></li><li><a target="_blank" rel="noopener" href="${gmailLink(c.email, 'Contact GreenFlow')}"><b style="color:#EA4335">M</b>&nbsp; Écrire avec Gmail</a></li>` : ''}
+        ${isEmail(SITE_EMAIL) ? `<li><a href="mailto:${esc(SITE_EMAIL)}"><i class="fa-solid fa-envelope"></i>&nbsp; ${esc(SITE_EMAIL)}</a></li><li><a target="_blank" rel="noopener" href="${gmailLink(SITE_EMAIL, 'Contact GreenFlow')}"><b style="color:#EA4335">M</b>&nbsp; Écrire avec Gmail</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="#/contact"><i class="fa-solid fa-paper-plane"></i>&nbsp; Formulaire de contact</a></li></ul></div>
     </div>
@@ -2015,7 +2460,7 @@ const FAQ = [
 ];
 function viewContact() {
   const u = Auth.current(); const c = Store.data.settings.contact;
-  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [isEmail(c.email), 'fa-envelope', 'Email', emailHtml(c.email, 'Contact GreenFlow')], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
+  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [isEmail(SITE_EMAIL), 'fa-envelope', 'Email', emailHtml(SITE_EMAIL, 'Contact GreenFlow')], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Contact</div><h1>Contactez-nous</h1><p>Nous sommes là pour aider producteurs et acheteurs.</p></div></div>
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad"><h2 class="card-title">Envoyer un message</h2>
@@ -2404,6 +2849,25 @@ function buyerDashboard(r, user) {
 }
 
 /* ---------- ADMINISTRATION ---------- */
+function cloudCardHtml() {
+  const on = Cloud.on(), st = Cloud.status;
+  const badge = !on ? '<span class="badge amber">Désactivée</span>' : st === 'ok' ? '<span class="badge green">Connectée</span>' : st === 'offline' ? '<span class="badge amber">Hors ligne</span>' : st === 'error' ? '<span class="badge red">Erreur</span>' : '<span class="badge">…</span>';
+  return `<div class="card card-pad mb-2">
+    <div class="card-title"><span><i class="fa-solid fa-database" style="color:var(--primary)"></i> Base de données en ligne</span>${badge}</div>
+    ${on && Cloud.lastErr ? `<div class="notice"><i class="fa-solid fa-triangle-exclamation"></i><p>${esc(Cloud.lastErr)}</p></div>` : ''}
+    <p class="small">${on ? 'Produits, commandes, avis, signalements et photos sont partagés : tout le monde voit les mêmes données.' : "Sans base en ligne, chaque téléphone garde ses propres données : un acheteur ne voit pas les produits publiés sur un autre téléphone."}</p>
+    <ol class="small" style="padding-left:18px">
+      <li>Dans <a href="https://console.firebase.google.com" target="_blank" rel="noopener">la console Firebase</a>, ouvrez votre projet → <b>Firestore Database</b> → <b>Créer une base de données</b>.</li>
+      <li>Choisissez l'emplacement <b>eur3 (Europe)</b> ou le plus proche, puis le <b>mode production</b>.</li>
+      <li>Onglet <b>Règles</b> : effacez tout, collez les règles GreenFlow (bouton ci-dessous), puis <b>Publier</b>.</li>
+      <li>Ici, remplissez la clé API Web <b>et</b> l'ID du projet, votre mot de passe, puis <b>Enregistrer</b>.</li>
+      <li>Touchez <b>Télécharger le site configuré</b> et publiez ce fichier : les visiteurs seront connectés à la même base.</li>
+    </ol>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-outline btn-sm" data-action="copy-rules"><i class="fa-regular fa-copy"></i>Copier les règles</button><button class="btn btn-outline btn-sm" data-action="show-rules"><i class="fa-solid fa-shield-halved"></i>Voir les règles</button>${on ? `<button class="btn btn-primary btn-sm" data-action="download-site"><i class="fa-solid fa-download"></i>Télécharger le site configuré</button><button class="btn btn-ghost btn-sm" data-action="cloud-sync"><i class="fa-solid fa-rotate"></i>Synchroniser</button>` : ''}</div>
+    ${on && CLOUD_CONFIG.projectId ? '<p class="xs muted mt-1 mb-0">Ce fichier contient déjà la configuration de la base : il est prêt à être publié.</p>' : ''}
+    <p class="xs muted mt-1 mb-0">La sécurité vient des règles Firestore et de la connexion par email vérifié : chacun ne modifie que ses propres produits, et les commandes ne sont visibles que par l'acheteur, le vendeur et l'administrateur.</p>
+  </div>`;
+}
 function viewAdmin(r, user) {
   const d = Store.data; const openReports = d.reports.filter(x => x.status === 'open').length; const unread = d.messages.filter(m => !m.read).length;
   const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
@@ -2460,7 +2924,7 @@ function viewAdmin(r, user) {
         <div class="field"><label for="st-addr">Adresse</label><input id="st-addr" name="address" maxlength="120" value="${esc(s.contact.address)}"></div>
         <div class="form-grid"><div class="field"><label for="st-phone">Téléphone</label><input id="st-phone" name="phone" type="tel" value="${esc(s.contact.phone ? fmtPhone(normPhone(s.contact.phone) || s.contact.phone) : '')}" placeholder="6XX XXX XXX"></div>
         <div class="field"><label for="st-wa">Mobile / WhatsApp</label><input id="st-wa" name="whatsapp" type="tel" value="${esc(s.contact.whatsapp ? fmtPhone(normPhone(s.contact.whatsapp) || s.contact.whatsapp) : '')}" placeholder="6XX XXX XXX"></div></div>
-        <div class="form-grid"><div class="field"><label for="st-email">Email</label><input id="st-email" name="email" type="email" value="${esc(s.contact.email)}"></div><div class="field"><label for="st-hours">Horaires</label><input id="st-hours" name="hours" maxlength="60" value="${esc(s.contact.hours)}"></div></div>
+        <div class="field"><label for="st-hours">Horaires</label><input id="st-hours" name="hours" maxlength="60" value="${esc(s.contact.hours)}"></div>
         <div class="card-title mt-2">Réseaux sociaux</div>
         ${[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok']].map(x => `<div class="field"><label for="st-${x[0]}">${x[1]} (lien)</label><input id="st-${x[0]}" name="${x[0]}" type="url" value="${esc(s.social[x[0]])}" placeholder="https://"></div>`).join('')}
         <button class="btn btn-primary" type="submit">Enregistrer</button>
@@ -2469,10 +2933,12 @@ function viewAdmin(r, user) {
         <div class="card-title"><span><i class="fa-regular fa-envelope" style="color:var(--primary)"></i> Connexion par email</span>${FBAuth.on() ? '<span class="badge green">Activée</span>' : '<span class="badge amber">Locale</span>'}</div>
         <p class="small">${FBAuth.on() ? 'Les nouveaux comptes reçoivent un vrai email de vérification, et « Mot de passe oublié » envoie un vrai lien par email.' : "Pour l'instant, les comptes sont vérifiés seulement sur cet appareil, sans email. Activez la vraie vérification par email (gratuit) :"}</p>
         <ol class="small" style="padding-left:18px"><li>Allez sur <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> et créez un projet (gratuit).</li><li><i>Authentication</i> → <i>Méthode de connexion</i> → activez <b>E-mail/Mot de passe</b>.</li><li><i>Authentication</i> → <i>Modèles</i> : choisissez le français pour les emails.</li><li><i>Paramètres du projet</i> → copiez la <b>Clé API Web</b> (elle commence par AIza) et collez-la ici.</li></ol>
-        <div class="field"><label for="st-fbkey">Clé API Web Firebase</label><input id="st-fbkey" name="firebaseKey" autocapitalize="none" spellcheck="false" value="${esc((s.auth || {}).firebaseKey || '')}" placeholder="AIza"></div>
+        <div class="field"><label for="st-fbkey">Clé API Web Firebase</label><input id="st-fbkey" name="firebaseKey" autocapitalize="none" spellcheck="false" value="${esc(Cloud.cfg().apiKey)}" placeholder="AIza"${CLOUD_CONFIG.apiKey ? ' readonly' : ''}></div>
+        <div class="field"><label for="st-fbpid">ID du projet Firebase <span class="muted xs">(base de données partagée)</span></label><input id="st-fbpid" name="projectId" autocapitalize="none" spellcheck="false" value="${esc(Cloud.cfg().projectId)}" placeholder="greenflow-12345"${CLOUD_CONFIG.projectId ? ' readonly' : ''}><p class="xs muted mb-0">Dans <i>Paramètres du projet</i> → <i>ID du projet</i>. Il faut aussi créer la base Firestore et publier les règles ci-dessous.</p></div>
         <div class="field"><label for="st-fbpw">Votre mot de passe administrateur</label><input id="st-fbpw" name="adminPw" type="password" autocomplete="current-password"><p class="xs muted mb-0">Votre compte administrateur est relié à votre email en même temps (vous recevrez un lien de vérification).</p></div>
         <p class="xs muted">Cette clé est un identifiant public de projet Firebase, prévu pour le navigateur : ce n'est pas une clé secrète. Laissez vide et enregistrez pour revenir à la connexion locale.</p>
         <button class="btn btn-primary" type="submit">Enregistrer</button></form>
+      ${cloudCardHtml()}
       <div class="card card-pad">
         <div class="card-title">Données</div>
         ${'<p class="small muted"><span class="badge green">Mode réel</span> Aucune donnée d\'exemple.</p>'}
@@ -2480,8 +2946,8 @@ function viewAdmin(r, user) {
         <p class="small muted mb-1">Effacer toutes les données de ce navigateur (comptes, produits, photos, commandes) et recommencer.</p>
         <button class="btn btn-danger" data-action="wipe-all"><i class="fa-solid fa-trash"></i>Tout effacer</button>
         <div class="card-title mt-3">Stockage</div>
-        <p class="small muted mb-0">${Store.storageOK ? `Données : ${num(JSON.stringify(d).length / 1024)} Ko (localStorage). Photos : IndexedDB${ImageStore.ok ? '' : ' (indisponible)'}.` : 'Stockage indisponible : les modifications seront perdues à la fermeture.'}</p>
-        <div class="notice mt-2"><i class="fa-solid fa-server"></i><p>Les données sont enregistrées sur cet appareil. Pour que tous les utilisateurs partagent la même marketplace en ligne, il faut connecter un serveur (base de données + authentification).</p></div>
+        <p class="small muted mb-0">${Cloud.on() ? 'Données partagées en ligne (Cloud Firestore), avec une copie sur cet appareil pour aller vite et fonctionner hors connexion.' : Store.storageOK ? `Données : ${num(JSON.stringify(d).length / 1024)} Ko (localStorage). Photos : IndexedDB${ImageStore.ok ? '' : ' (indisponible)'}.` : 'Stockage indisponible : les modifications seront perdues à la fermeture.'}</p>
+        ${Cloud.on() ? '' : '<div class="notice mt-2"><i class="fa-solid fa-server"></i><p>Les données sont enregistrées sur cet appareil seulement. Pour que tout le monde voie les mêmes produits, activez la base de données partagée (carte « Base de données en ligne »).</p></div>'}
       </div></div></div>`;
   }
   return dashShell(user, tabs, tab, c, '#/admin/');
@@ -3033,7 +3499,7 @@ const V = {
 };
 function forceCloseModal() { $('#modal-root').innerHTML = ''; document.body.style.overflow = ''; }
 function saveUI() { try { LS.setItem(CONFIG.uiKey, JSON.stringify({ demoBarClosed: !!UI.demoBarClosed })); } catch (e) { /* ignore */ } }
-function removeImages(refs) { (refs || []).forEach(r => { if (String(r).startsWith('idb:')) ImageStore.remove(r); }); }
+function removeImages(refs) { (refs || []).forEach(r => { if (String(r).startsWith('idb:')) { ImageStore.remove(r); Cloud.deleteImage(r); } }); }
 function deleteProductData(ids) {
   const d = Store.data; const set = new Set(ids);
   d.products.filter(p => set.has(p.id)).forEach(p => removeImages(productImages(p)));
@@ -3113,7 +3579,7 @@ const Actions = {
     const c = Store.data.settings.contact; const ph = normPhone(c.phone || c.whatsapp);
     openModal(`${modalHead('Mot de passe oublié')}<div class="modal-body"><p>Vos données GreenFlow sont enregistrées sur cet appareil : aucun email de récupération ne peut être envoyé.</p>
       <p><b>Solution :</b> contactez l'administrateur de GreenFlow. Dans <i>Administration → Utilisateurs</i>, il touche « Nouveau mot de passe » et vous donne un mot de passe provisoire, à changer ensuite dans votre profil.</p>
-      ${ph ? `<p class="mb-0">Administrateur : ${phoneHtml(ph)}</p>` : ''}${c.email ? `<p class="mb-0 mt-1">Email : ${emailHtml(c.email, 'Mot de passe oublié GreenFlow')}</p>` : ''}</div>
+      ${ph ? `<p class="mb-0">Administrateur : ${phoneHtml(ph)}</p>` : ''}${isEmail(SITE_EMAIL) ? `<p class="mb-0 mt-1">Email : ${emailHtml(SITE_EMAIL, 'Mot de passe oublié GreenFlow')}</p>` : ''}</div>
       <div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Compris</button></div>`, { label: 'Mot de passe oublié' });
   },
   'admin-reset-pw': async el => {
@@ -3295,16 +3761,34 @@ const Actions = {
   },
   'admin-msg-read': el => { const m = Store.data.messages.find(x => x.id === el.dataset.id); if (m) { m.read = true; Store.save(); render(); } },
   'admin-msg-delete': el => { Store.data.messages = Store.data.messages.filter(x => x.id !== el.dataset.id); Store.save(); toast('Message supprimé.'); render(); },
+  'copy-rules': async () => {
+    try { await navigator.clipboard.writeText(FIRESTORE_RULES); toast('Règles copiées : collez-les dans Firestore → Règles, puis Publier.'); }
+    catch (e) { Actions['show-rules'](); }
+  },
+  'show-rules': () => openModal(`${modalHead('Règles de sécurité Firestore')}<div class="modal-body"><p class="small">Firestore Database → Règles : remplacez tout par ce texte, puis « Publier ».</p><textarea class="input" rows="14" readonly style="font-family:monospace;font-size:12px;white-space:pre" onfocus="this.select()">${esc(FIRESTORE_RULES)}</textarea></div><div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Fermer</button></div>`, { label: 'Règles Firestore' }),
+  'cloud-sync': async () => { try { await Cloud.push(); await Cloud.pull(); toast('Données synchronisées.'); } catch (e) { toast(e.message, 'error'); } render(); },
+  'download-site': async () => {
+    const c = Cloud.cfg(); let html = '';
+    try { const r = await fetch(location.href.split('#')[0], { cache: 'no-store' }); html = r.ok ? await r.text() : ''; } catch (e) { html = ''; }
+    const re = /const CLOUD_CONFIG = \{[^}]*\}; \/\/ GF-CLOUD-CONFIG/;
+    const line = `const CLOUD_CONFIG = { apiKey: '${c.apiKey.replace(/[^A-Za-z0-9_-]/g, '')}', projectId: '${c.projectId.replace(/[^a-z0-9-]/g, '')}' }; // GF-CLOUD-CONFIG`;
+    if (!re.test(html)) return openModal(`${modalHead('Configuration du site')}<div class="modal-body"><p>Le fichier ne peut pas être relu depuis ce navigateur. Ouvrez <b>index.html</b> dans un éditeur de texte, cherchez <code>GF-CLOUD-CONFIG</code> et remplacez la ligne par :</p><textarea class="input" rows="3" readonly onfocus="this.select()" style="font-family:monospace;font-size:12px">${esc(line)}</textarea></div><div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Compris</button></div>`, { label: 'Configuration du site' });
+    const blob = new Blob([html.replace(re, line)], { type: 'text/html' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'index.html';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('Fichier index.html configuré téléchargé : publiez-le sur votre hébergement.');
+  },
   'export-data': () => {
     const blob = new Blob([JSON.stringify(Store.data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `greenflow-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('Sauvegarde téléchargée (les photos importées restent dans ce navigateur).');
   },
-  'wipe-all': () => confirmModal({ title: 'Tout effacer ?', text: 'Comptes, produits, photos, commandes, conversations et clé IA de ce navigateur seront supprimés définitivement. GreenFlow redémarrera comme au premier lancement.', confirm: 'Tout effacer', danger: true, onConfirm: async () => {
-    [CONFIG.storageKey, CONFIG.sessionKey, CONFIG.uiKey, CONFIG.aiKeyStorage].forEach(k => { try { LS.removeItem(k); } catch (e) { /* ignore */ } });
-    await ImageStore.clear(); Store.data = baseData(); UI.aiConv = null; UI.demoBarClosed = false; resetMarket();
-    location.hash = '#/'; render(); openOnboarding();
+  'wipe-all': () => confirmModal({ title: 'Tout effacer ?', text: Cloud.on() ? "Les données enregistrées sur cet appareil seront effacées et vous serez déconnecté. Les données en ligne (base partagée) ne sont pas supprimées : elles seront rechargées." : 'Comptes, produits, photos, commandes, conversations et clé IA de ce navigateur seront supprimés définitivement. GreenFlow redémarrera comme au premier lancement.', confirm: 'Tout effacer', danger: true, onConfirm: async () => {
+    [CONFIG.storageKey, CONFIG.sessionKey, CONFIG.uiKey, CONFIG.aiKeyStorage, 'gf_cloud_snap', 'gf_cloud_tok', 'gf_cloud_up'].forEach(k => { try { LS.removeItem(k); } catch (e) { /* ignore */ } });
+    await ImageStore.clear(); Store.data = baseData(); Cloud.snap = {}; Cloud.tok = null; Cloud.owner = undefined; Cloud.uploaded = new Set(); UI.aiConv = null; UI.demoBarClosed = false; resetMarket();
+    location.hash = '#/'; render();
+    if (Cloud.on()) { Cloud.pull().then(() => { render(); if (Store.data.mode === 'new') openOnboarding(); }).catch(() => { /* hors ligne */ }); } else openOnboarding();
   } }),
 
   // IA
@@ -3346,7 +3830,8 @@ const Forms = {
       catch (e) { btn.disabled = false; return setError(e.code === 'WEAK_PASSWORD' ? el.password : el.email, e.message); }
       btn.disabled = false;
     }
-    const user = await Auth.createUser({ role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', location: el.location.value, farmName: role === 'producer' ? el.farmName.value.trim() : '' });
+    const user = await Auth.createUser({ id: fbUser ? fbUser.localId : '', role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', location: el.location.value, farmName: role === 'producer' ? el.farmName.value.trim() : '' });
+    if (fbUser && Cloud.on()) Cloud.setTok(fbUser, false);
     if (role === 'producer') { readShopFields(f, user); Store.save(); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
@@ -3367,6 +3852,27 @@ const Forms = {
     if (!await validate(f, { name: [V.req('Entrez votre nom.'), V.len(2, 60)], email: [V.req('Entrez votre email.'), V.email, v => Store.data.users.some(u => u.email.toLowerCase() === v.toLowerCase() && (!keepIds || keepIds.has(u.id))) ? 'Un compte existe déjà avec cet email.' : null], password: [V.req('Choisissez un mot de passe.'), V.len(8, 64)], password2: [V.req('Confirmez le mot de passe.'), V.same('password')] })) return;
     if (fromDemo) Store.removeExamples();
     const el = f.elements;
+    if (Cloud.on()) {
+      const em = el.email.value.trim().toLowerCase(), pw = el.password.value, btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      let s, created = true;
+      try { s = await FBAuth.signUp(em, pw); }
+      catch (e) {
+        if (e.code !== 'EMAIL_EXISTS') { btn.disabled = false; return setError(e.code === 'WEAK_PASSWORD' ? el.password : el.email, e.message); }
+        try { s = await FBAuth.signIn(em, pw); created = false; } catch (e2) { btn.disabled = false; return setError(el.password, 'Un compte existe déjà avec cet email : entrez son mot de passe.'); }
+      }
+      let ok = false; if (!created) { try { ok = await FBAuth.verified(s.idToken); } catch (e) { ok = false; } }
+      const existing = Store.user(s.localId);
+      const admin = existing || await Auth.createUser({ id: s.localId, role: 'admin', name: el.name.value.trim(), email: em, password: pw, whatsapp: '', location: 'Douala' });
+      admin.role = 'admin'; admin.status = 'active'; if (!admin.email) admin.email = em;
+      Cloud.setTok(s, ok); Store.saveLocal();
+      if (ok) {
+        Auth.setSession(admin.id); Store.save();
+        try { await Cloud.push(); await Cloud.pull(); } catch (e) { /* réessai automatique */ }
+        forceCloseModal(); toast('GreenFlow est lancé ! Configurez vos coordonnées.'); return go('#/admin/settings');
+      }
+      let sent = true; try { await FBAuth.sendVerify(s.idToken); } catch (e) { sent = false; }
+      forceCloseModal(); go('#/login'); setTimeout(() => openVerifyModal(em, sent), 150); return;
+    }
     const admin = await Auth.createUser({ role: 'admin', name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: '', location: 'Douala' });
     Store.data.mode = 'live'; Store.save(); Auth.setSession(admin.id); UI.aiConv = null;
     forceCloseModal(); toast(fromDemo ? 'Exemples supprimés. GreenFlow est en mode réel.' : 'GreenFlow est lancé ! Configurez vos coordonnées et l\'IA.');
@@ -3421,7 +3927,7 @@ const Forms = {
     Store.data.messages.push({ id: Store.newId('m'), name: el.name.value.trim(), email: el.email.value.trim(), subject: el.subject.value, message: el.message.value.trim(), read: false, at: Date.now() });
     notifyAdmins('Nouveau message', `${el.name.value.trim()} : ${el.subject.value}`, '#/admin/messages', 'fa-envelope');
     Store.save();
-    const to = Store.data.settings.contact.email;
+    const to = SITE_EMAIL;
     if (isEmail(to)) { const body = `${el.message.value.trim()}\n\n${el.name.value.trim()} (${el.email.value.trim()})`; const href = gmailLink(to, 'GreenFlow : ' + el.subject.value) + '&body=' + encodeURIComponent(body); f.reset();
       openModal(`${modalHead('Message enregistré')}<div class="modal-body"><p>Votre message est enregistré pour l'équipe GreenFlow. Pour qu'il arrive directement dans sa boîte mail, envoyez-le aussi avec Gmail :</p></div><div class="modal-foot"><button class="btn btn-ghost" data-action="close-modal">Fermer</button><a class="btn btn-primary" target="_blank" rel="noopener" href="${href}"><b style="color:#fff">M</b> Envoyer avec Gmail</a></div>`, { label: 'Message enregistré' });
     } else { f.reset(); toast('Message envoyé. Merci !'); }
@@ -3476,9 +3982,9 @@ const Forms = {
   },
   async 'auth-settings'(f) {
     const me = Auth.current(); if (!me || me.role !== 'admin') return;
-    const el = f.elements; const key = el.firebaseKey.value.trim();
-    if (!key) { Store.data.settings.auth = { firebaseKey: '' }; Store.save(); toast('Vérification par email désactivée.'); return render(); }
-    if (!await validate(f, { firebaseKey: [v => /^AIza[0-9A-Za-z_-]{30,}$/.test(v) ? null : 'La clé API Web Firebase commence par « AIza ».'], adminPw: [V.req('Entrez votre mot de passe administrateur.'), async v => await checkPw(me, v) ? null : 'Mot de passe incorrect.'] })) return;
+    const el = f.elements; const key = el.firebaseKey.value.trim(); const pid = el.projectId.value.trim().toLowerCase();
+    if (!key) { Cloud.clearTok(); Store.data.settings.auth = { firebaseKey: '', projectId: '' }; Store.save(); toast('Vérification par email désactivée.'); return render(); }
+    if (!await validate(f, { firebaseKey: [v => /^AIza[0-9A-Za-z_-]{30,}$/.test(v) ? null : 'La clé API Web Firebase commence par « AIza ».'], projectId: [v => !v || /^[a-z0-9][a-z0-9-]{3,38}[a-z0-9]$/.test(v) ? null : "L'ID du projet contient seulement des lettres minuscules, des chiffres et des tirets."], adminPw: [V.req('Entrez votre mot de passe administrateur.'), async v => await checkPw(me, v) ? null : 'Mot de passe incorrect.'] })) return;
     const b = f.querySelector('button[type=submit]'); b.disabled = true;
     try {
       await FBAuth.test(key, me.email);
@@ -3486,9 +3992,22 @@ const Forms = {
       try { s = await FBAuth.call('signInWithPassword', { email: me.email, password: el.adminPw.value, returnSecureToken: true }, key); }
       catch (e) { if (!['EMAIL_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS'].includes(e.code)) throw e; s = await FBAuth.call('signUp', { email: me.email, password: el.adminPw.value, returnSecureToken: true }, key); }
       const ok = !!(((await FBAuth.call('lookup', { idToken: s.idToken }, key)).users || [])[0] || {}).emailVerified;
+      if (pid) {
+        try { const st = await Cloud.check(pid, s.idToken); if (st.owner && st.owner !== s.localId) throw new Error('Ce projet Firebase a déjà un autre administrateur GreenFlow.'); }
+        catch (e) { b.disabled = false; return setError(el.projectId, e.message); }
+      }
       if (!ok) await FBAuth.call('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: s.idToken }, key);
       me.fbUid = s.localId; me.fbVerified = ok;
-      Store.data.settings.auth = { firebaseKey: key }; Store.save();
+      Store.data.settings.auth = { firebaseKey: key, projectId: pid }; Store.saveLocal();
+      if (pid) {
+        Cloud.owner = undefined;
+        if (!ok) { Auth.logout(); forceCloseModal(); go('#/login'); setTimeout(() => openVerifyModal(me.email, true), 150); return; }
+        Cloud.setTok(s, true); Cloud.rekey(me.id, s.localId); Store.save();
+        try { await Cloud.push(); await Cloud.pull(); toast('Base de données en ligne activée : vos données sont maintenant partagées.'); }
+        catch (e) { toast('Activée, mais la synchronisation a échoué : ' + e.message, 'warn'); }
+        return render();
+      }
+      Store.save();
       toast(ok ? 'Vérification par email activée.' : `Activée. Vérifiez votre propre email : un lien a été envoyé à ${me.email}.`); render();
     } catch (e) { b.disabled = false; setError(el.firebaseKey, e.message); }
   },
@@ -3496,7 +4015,7 @@ const Forms = {
     const u = Auth.current(); if (!u) return;
     if (FBAuth.on() && u.fbUid) {
       if (!await validate(f, { current: [V.req()], password: [V.req(), V.len(8, 64)], password2: [V.req(), V.same('password')] })) return;
-      try { const s = await FBAuth.signIn(u.email, f.elements.current.value); await FBAuth.changePw(s.idToken, f.elements.password.value); }
+      try { const s = await FBAuth.signIn(u.email, f.elements.current.value); const c = await FBAuth.changePw(s.idToken, f.elements.password.value); if (Cloud.on() && c && c.idToken) Cloud.setTok(c, true); }
       catch (e) { return setError(f.elements.current, ['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(e.code) ? 'Mot de passe actuel incorrect.' : e.message); }
       u.salt = newSalt(); u.password = await hashPw(f.elements.password.value, u.salt); Store.save(); f.reset(); return toast('Mot de passe mis à jour.');
     }
@@ -3513,11 +4032,11 @@ const Forms = {
   },
   async 'admin-settings'(f) {
     const socials = ['facebook', 'instagram', 'linkedin', 'tiktok'];
-    const rules = { phone: [V.phoneOpt], whatsapp: [V.phoneOpt], email: [V.email], address: [V.len(0, 120)], hours: [V.len(0, 60)] };
+    const rules = { phone: [V.phoneOpt], whatsapp: [V.phoneOpt], address: [V.len(0, 120)], hours: [V.len(0, 60)] };
     socials.forEach(k => { rules[k] = [V.url]; });
     if (!await validate(f, rules)) return;
     const el = f.elements; const s = Store.data.settings;
-    s.contact = { address: el.address.value.trim(), phone: normPhone(el.phone.value) || '', whatsapp: normPhone(el.whatsapp.value) || '', email: el.email.value.trim(), hours: el.hours.value.trim() };
+    s.contact = { address: el.address.value.trim(), phone: normPhone(el.phone.value) || '', whatsapp: normPhone(el.whatsapp.value) || '', email: '', hours: el.hours.value.trim() };
     socials.forEach(k => { s.social[k] = safeUrl(el[k].value.trim()); });
     Store.save(); toast('Paramètres enregistrés.'); render();
   },
@@ -3598,13 +4117,23 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
 
 /* ---- démarrage ---- */
 (function boot() {
-  Store.load();
+  Store.load(); Cloud.init();
   try { UI.demoBarClosed = !!JSON.parse(LS.getItem(CONFIG.uiKey) || '{}').demoBarClosed; } catch (e) { /* ignore */ }
   const faCheck = () => { document.documentElement.classList.remove('no-fa'); const t = document.createElement('i'); t.className = 'fa-solid fa-xmark'; t.style.position = 'absolute'; t.style.opacity = '0'; document.body.appendChild(t); const c = getComputedStyle(t, '::before').content; t.remove(); document.documentElement.classList.toggle('no-fa', !c || c === 'none' || c === 'normal'); };
   window.addEventListener('load', () => setTimeout(faCheck, 300)); setTimeout(faCheck, 4000);
   ImageStore.open().catch(() => { /* photos indisponibles : un message s'affiche à l'import */ });
   render();
-  if (Store.data.mode === 'new') openOnboarding();
+  const startOnboarding = () => {
+    if (Store.data.mode !== 'new' || $('#modal-root').innerHTML) return;
+    if (Store.data.users.some(u => u.role === 'admin') && Cloud.on()) { if (parseHash().name !== 'login') go('#/login'); toast("Ouvrez le lien de vérification reçu par email, puis connectez-vous pour terminer l'installation.", 'info'); return; }
+    openOnboarding();
+  };
+  if (Cloud.on()) {
+    Cloud.pull().then(() => { refreshIfIdle(); startOnboarding(); }).then(() => Cloud.push()).catch(e => { if (e.code !== 'NETWORK') console.warn('GreenFlow cloud :', e.message); toast(e.code === 'NETWORK' ? 'Hors connexion : affichage des dernières données enregistrées.' : 'Base de données indisponible : ' + e.message, 'warn'); });
+    setInterval(() => { if (document.visibilityState === 'visible') Cloud.pull().then(ch => { if (ch) refreshIfIdle(); }).catch(() => { /* hors ligne */ }); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Cloud.pull().then(ch => { if (ch) refreshIfIdle(); }).catch(() => { /* hors ligne */ }); });
+    window.addEventListener('online', () => { Cloud.push().then(() => Cloud.pull()).then(ch => { if (ch) refreshIfIdle(); }).catch(() => { /* ignore */ }); });
+  } else startOnboarding();
   if (!Store.storageOK) toast("Le stockage du navigateur est indisponible : les modifications seront perdues à la fermeture.", 'warn');
   if (Store.recovered) { toast('Les données enregistrées étaient corrompues : GreenFlow a été réinitialisé.', 'warn'); if (Store.data.mode === 'new' && !$('#modal-root').innerHTML) openOnboarding(); }
 })();

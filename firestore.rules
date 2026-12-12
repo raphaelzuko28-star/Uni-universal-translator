@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.uid; }
+    function ownerDoc() { return /databases/$(database)/documents/config/owner; }
+    function isAdmin() { return signedIn() && exists(ownerDoc()) && get(ownerDoc()).data.uid == me(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /config/owner {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == me();
+    }
+    match /config/site {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isAdmin() || (signedIn() && uid == me()
+        && request.resource.data.role in ['buyer', 'producer'] && request.resource.data.status == 'active');
+      allow update: if isAdmin() || (signedIn() && uid == me()
+        && request.resource.data.role in ['buyer', 'producer'] && !changed().hasAny(['status']));
+      allow delete: if isAdmin() || (signedIn() && uid == me());
+    }
+    match /private/{uid} {
+      allow read, write: if isAdmin() || (signedIn() && uid == me());
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.producerId == me();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.producerId == me() && request.resource.data.producerId == me())
+        || (signedIn() && changed().hasOnly(['likes', 'views', 'quantity', 'sold']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.producerId == me());
+    }
+    match /orders/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow create: if signedIn() && request.resource.data.buyerId == me();
+      allow update: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me())
+        && !changed().hasAny(['buyerId', 'producerId']));
+      allow delete: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+    }
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.userId == me() || isAdmin());
+      allow create: if signedIn();
+      allow update, delete: if signedIn() && (resource.data.userId == me() || isAdmin());
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.userId == me();
+      allow update, delete: if isAdmin() || (signedIn() && (resource.data.userId == me()
+        || get(/databases/$(database)/documents/products/$(resource.data.productId)).data.producerId == me()));
+    }
+    match /reports/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == me());
+      allow create: if signedIn() && request.resource.data.userId == me();
+      allow update, delete: if isAdmin();
+    }
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'email', 'subject', 'message', 'read', 'at'])
+        && request.resource.data.message is string && request.resource.data.message.size() < 3000;
+      allow read, update, delete: if isAdmin();
+    }
+    match /images/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == me());
+    }
+  }
+}
