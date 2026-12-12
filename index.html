@@ -701,6 +701,37 @@ pre.code{background:#0B1F19;color:#D1FAE5;border-radius:12px;padding:14px;font-s
 pre.code{max-width:100%;white-space:pre}
 .nav-links a{white-space:nowrap}
 @media (max-width:1420px){.nav-links a[href="#/about"],.nav-links a[href="#/how"]{display:none}}
+.phone-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:var(--tint);color:var(--secondary);font-weight:700;font-size:13.5px;white-space:nowrap}
+.phone-chip a{color:inherit}
+.phone-chip .copy{border:0;background:#fff;color:var(--secondary);width:26px;height:26px;border-radius:50%;font-size:12px}
+.fresh-box{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;margin:12px 0;border:1px solid}
+.fresh-box>i{font-size:18px;margin-top:2px}
+.fresh-box.green{background:#ECFDF5;border-color:#A7F3D0;color:#065F46}
+.fresh-box.amber{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.fresh-box.red{background:var(--red-bg);border-color:#FECACA;color:#991B1B}
+.quality-box{padding:14px;border-radius:14px;background:linear-gradient(135deg,#F0FDF7,#fff);border:1px solid #A7F3D0;margin:12px 0}
+.quality-box ul{margin:6px 0;padding-left:18px}
+.quality-card{padding:14px;border:1.5px dashed #A7F3D0;border-radius:14px;background:#FAFFFC}
+.pay-box{margin-top:12px;padding:12px 14px;border-radius:14px;background:#FAFAF7;border:1px solid var(--border)}
+.pay-list{display:grid;gap:8px}
+.pay-logo{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:7px;color:#111;font-weight:900;font-size:11.5px;letter-spacing:.02em}
+.transport-pick{display:flex;flex-wrap:wrap;gap:8px}
+.transport-pick label{position:relative;cursor:pointer}
+.transport-pick input{position:absolute;opacity:0;pointer-events:none}
+.transport-pick span{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-size:13.5px;font-weight:600;color:#374151;transition:all .15s}
+.transport-pick input:checked+span{border-color:var(--primary);background:var(--tint);color:var(--secondary)}
+.transport-pick input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.stars{display:inline-flex;align-items:center;gap:2px;font-size:13px}
+.st-fill{letter-spacing:1px;background:linear-gradient(90deg,#F59E0B var(--p),#D1D5DB var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stars .xs{margin-left:6px}
+.star-pick{display:inline-flex;flex-direction:row-reverse;gap:2px;margin-bottom:6px}
+.star-pick input{position:absolute;opacity:0;pointer-events:none}
+.star-pick label{font-size:28px;line-height:1;color:#D1D5DB;cursor:pointer;padding:0 2px}
+.star-pick input:checked~label,.star-pick label:hover,.star-pick label:hover~label{color:#F59E0B}
+.star-pick input:focus-visible+label{outline:2px solid var(--primary);border-radius:4px}
+.review{padding:12px 0;border-top:1px solid var(--border)}
+.reviews{border-top:1px solid var(--border);padding-top:18px}
+.btn.liked{color:var(--secondary);background:var(--tint)}
 @media (max-width:640px){.cat-tile.photo{aspect-ratio:1/1.15}.cat-tile.photo span.lbl{padding:8px;font-size:12px}.brand-tag{display:none}.attach-prev{padding:0 12px 8px}}
 </style>
 </head>
@@ -717,6 +748,7 @@ pre.code{max-width:100%;white-space:pre}
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite" aria-atomic="false"></div>
 <input type="file" id="file-picker" accept="image/*" class="hidden" multiple>
+<input type="file" id="video-picker" accept="video/*" capture="environment" class="hidden">
 <script>
 'use strict';
 /* =========================================================================
@@ -771,6 +803,73 @@ const STATUS_META = {
   cancelled: { label: 'Annulée',        cls: 'red',    icon: 'fa-ban' }
 };
 const TRANSITIONS = { pending: ['accepted', 'cancelled'], accepted: ['preparing', 'cancelled'], preparing: ['ready', 'cancelled'], ready: ['completed', 'cancelled'], completed: [], cancelled: [] };
+/* Conservation, livraison, paiement */
+const STORAGE = [
+  { id: 'ambiant', name: 'À température ambiante' }, { id: 'ombre', name: "À l'ombre, aéré" }, { id: 'frais', name: 'Réfrigéré / sur glace (0–8 °C)' },
+  { id: 'congele', name: 'Congelé' }, { id: 'sec', name: 'Séché, fumé ou transformé' }, { id: 'vivant', name: 'Animal vivant' }
+];
+const DELIVERY_MODES = [
+  { id: 'moto', name: 'Moto', icon: 'fa-motorcycle' }, { id: 'tricycle', name: 'Tricycle', icon: 'fa-truck-pickup' }, { id: 'taxi', name: 'Taxi', icon: 'fa-taxi' },
+  { id: 'voiture', name: 'Voiture', icon: 'fa-car' }, { id: 'camionnette', name: 'Camionnette', icon: 'fa-van-shuttle' }, { id: 'camion', name: 'Camion', icon: 'fa-truck' },
+  { id: 'libre', name: 'Au choix du producteur', icon: 'fa-route' }
+];
+const PAY_METHODS = [
+  { id: 'momo', name: 'MTN Mobile Money', short: 'MoMo', ussd: '*126#', color: '#FFCB05' },
+  { id: 'om', name: 'Orange Money', short: 'OM', ussd: '#150#', color: '#FF7900' },
+  { id: 'cash', name: 'Espèces à la remise', short: 'Espèces', ussd: '', color: '#059669' }
+];
+function storageOf(id) { return STORAGE.find(s => s.id === id) || STORAGE[0]; }
+function deliveryOf(id) { return DELIVERY_MODES.find(d => d.id === id) || null; }
+function payOf(id) { return PAY_METHODS.find(m => m.id === id) || null; }
+/* Durées de conservation indicatives (jours) par catégorie et mode de stockage, affinées par produit. */
+const SHELF = {
+  fruits: { ambiant: 6, ombre: 7, frais: 12, congele: 120, sec: 180 }, legumes: { ambiant: 4, ombre: 5, frais: 10, congele: 180, sec: 180 },
+  cereales: { ambiant: 180, ombre: 180, frais: 180, congele: 365, sec: 365 }, tubercules: { ambiant: 14, ombre: 21, frais: 21, congele: 120, sec: 180 },
+  poisson: { ambiant: 1, ombre: 1, frais: 2, congele: 90, sec: 30 }, volaille: { ambiant: 1, ombre: 1, frais: 2, congele: 90, sec: 30 },
+  elevage: { ambiant: 1, ombre: 1, frais: 3, congele: 120, sec: 60 }, transformes: { ambiant: 180, ombre: 180, frais: 180, congele: 365, sec: 365 }
+};
+const SHELF_BY_NAME = [
+  [/manioc/, { ambiant: 3, ombre: 3, frais: 5, congele: 90, sec: 180 }], [/tomate/, { ambiant: 5, ombre: 6, frais: 10 }], [/avocat/, { ambiant: 4, ombre: 5, frais: 8 }],
+  [/banane|plantain/, { ambiant: 7, ombre: 8, frais: 10 }], [/oeuf|œuf/, { ambiant: 21, ombre: 21, frais: 35 }], [/gombo/, { ambiant: 3, ombre: 3, frais: 7 }],
+  [/ananas/, { ambiant: 5, ombre: 6, frais: 10 }], [/past[eè]que/, { ambiant: 10, ombre: 12, frais: 14 }], [/carotte|chou/, { ambiant: 7, ombre: 8, frais: 21 }],
+  [/pomme de terre|patate/, { ambiant: 30, ombre: 45, frais: 45 }], [/piment/, { ambiant: 5, ombre: 6, frais: 14 }], [/igname|macabo|taro/, { ambiant: 21, ombre: 30, frais: 30 }],
+  [/fum[ée]|séch[ée]|sech/, { ambiant: 30, ombre: 30, frais: 60 }], [/miel|huile|riz|ma[iï]s|farine|gari/, { ambiant: 180, ombre: 180, frais: 180 }]
+];
+function shelfLife(p) {
+  const st = p.storage || 'ambiant'; const name = String(p.name || '').toLowerCase();
+  const o = SHELF_BY_NAME.find(([re]) => re.test(name)); const base = SHELF[p.category] || SHELF.legumes;
+  return (o && o[1][st]) || base[st] || base.ambiant;
+}
+/* Fraîcheur estimée aujourd'hui : à partir de l'analyse IA si elle existe, sinon des durées indicatives. */
+function freshness(p, now = Date.now()) {
+  if (!p) return null;
+  if (p.storage === 'vivant') return { level: 'vivant', label: 'Animal vivant', cls: 'green', icon: 'fa-heart-pulse', text: 'Animal vivant : pas de date limite.', remaining: null };
+  const harvested = p.harvestedAt || p.createdAt || now; const days = Math.max(0, Math.floor((now - harvested) / DAY));
+  const life = shelfLife(p); let remaining, source = 'estimation';
+  const q = p.quality;
+  if (q && typeof q.joursRestants === 'number' && q.analyzedAt && q.storage === (p.storage || 'ambiant')) { remaining = q.joursRestants - Math.floor((now - q.analyzedAt) / DAY); source = 'ia'; }
+  else remaining = life - days;
+  let level, label, cls, icon;
+  if (q && source === 'ia' && q.etat === 'impropre') { level = 'expire'; label = 'Non conforme (IA)'; cls = 'red'; icon = 'fa-triangle-exclamation'; }
+  else if (remaining <= 0) { level = 'expire'; label = 'Fraîcheur à vérifier'; cls = 'red'; icon = 'fa-triangle-exclamation'; }
+  else if (remaining <= Math.max(1, life * 0.25)) { level = 'vite'; label = 'À consommer vite'; cls = 'amber'; icon = 'fa-hourglass-half'; }
+  else if (days <= Math.max(1, Math.round(life * 0.3))) { level = 'tres'; label = 'Très frais'; cls = 'green'; icon = 'fa-leaf'; }
+  else { level = 'frais'; label = 'Frais'; cls = 'green'; icon = 'fa-leaf'; }
+  const ago = days === 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} jours`;
+  const text = `${p.category === 'transformes' || p.storage === 'sec' ? 'Produit' : 'Récolté'} ${ago} · ${storageOf(p.storage).name.toLowerCase()} · ${remaining > 0 ? `encore ~${plural(remaining, 'jour', 'jours')}` : 'durée habituelle dépassée'}${source === 'ia' ? ' (analyse IA)' : ' (estimation)'}`;
+  return { level, label, cls, icon, text, remaining, days, life, source };
+}
+function freshBadge(p) { const f = freshness(p); return f && f.level !== 'vivant' ? `<span class="badge ${f.cls}" title="${esc(f.text)}"><i class="fa-solid ${f.icon}"></i>${f.label}</span>` : ''; }
+/* Numéro de téléphone cliquable (appel) — pas de bouton WhatsApp. */
+function phoneHtml(n, cls = '') {
+  const d = normPhone(n) || String(n || '').replace(/\D/g, ''); if (!d) return '';
+  const ex = isExamplePhone(d);
+  return `<span class="phone-chip ${cls}"><i class="fa-solid fa-phone"></i>${ex ? `<span>${fmtPhone(d)}</span> <span class="badge demo">Exemple</span>` : `<a href="tel:+${d}">${fmtPhone(d)}</a>`}<button type="button" class="copy" data-action="copy-text" data-text="+${d}" aria-label="Copier le numéro"><i class="fa-regular fa-copy"></i></button></span>`;
+}
+function stars(avg, n) { const r = Math.round(avg * 2) / 2; return `<span class="stars" aria-label="${avg ? avg.toFixed(1) : 0} sur 5"><span class="st-fill" style="--p:${(r / 5 * 100).toFixed(0)}%">★★★★★</span>${n != null ? `<span class="xs muted">${n ? avg.toFixed(1).replace('.', ',') + ' (' + n + ')' : 'Aucun avis'}</span>` : ''}</span>`; }
+function productReviews(pid) { return (Store.data.reviews || []).filter(r => r.productId === pid).sort((a, b) => b.at - a.at); }
+function ratingOf(pid) { const rs = productReviews(pid).filter(r => r.rating); return { avg: rs.length ? rs.reduce((s, r) => s + r.rating, 0) / rs.length : 0, n: rs.length }; }
+
 const PLANS = {
   basic:    { id: 'basic', name: 'GreenFlow Basic', price: 0, listingLimit: 10,
               features: ['Compte gratuit', 'Accès à tous les produits', 'Contact des producteurs sur WhatsApp', 'Accès de base à la marketplace', "Jusqu'à 10 annonces actives (producteurs)"] },
@@ -942,16 +1041,18 @@ function avatarHtml(u, cls = '') {
 function baseData() {
   return {
     version: CONFIG.dataVersion, mode: 'new', createdAt: Date.now(),
-    users: [], products: [], orders: [], notifications: [], reports: [], messages: [],
+    users: [], products: [], orders: [], notifications: [], reports: [], messages: [], reviews: [],
     carts: {}, favorites: {}, conversations: {},
     settings: {
       producerPlanEnabled: true, aiMode: 'local', aiEndpoint: '', aiModel: CONFIG.anthropic.defaultModel,
       contact: { address: 'Douala, Cameroun', phone: '', whatsapp: '', email: '', hours: 'Lun – Sam, 7h – 19h' },
-      social: { facebook: '', instagram: '', linkedin: '', tiktok: '' }
+      social: { facebook: '', instagram: '', linkedin: '', tiktok: '' },
+      payment: { momo: '', om: '', name: '' }
     }
   };
 }
 /* Données d'exemple — toutes marquées example:true, supprimables d'un clic par l'admin. */
+function defaultStorage(cat, name = '') { if (cat === 'elevage' || (cat === 'volaille' && !/oeuf|œuf/i.test(name))) return 'vivant'; if (cat === 'poisson' && !/fum/i.test(name)) return 'frais'; if (cat === 'transformes' || cat === 'cereales' || /fum/i.test(name)) return 'sec'; if (cat === 'tubercules') return 'ombre'; return 'ambiant'; }
 async function exampleData() {
   const d = baseData(); d.mode = 'demo';
   const now = Date.now(); const ago = (x, h = 0) => now - x * DAY - h * 36e5;
@@ -970,7 +1071,7 @@ async function exampleData() {
     mk({ id: 'u_b2', role: 'buyer', name: 'Restaurant Akwa (exemple)', email: 'restaurant@greenflow.demo', password: pwDemo, phone: '237000000011', whatsapp: '237000000011', location: 'Douala – Akwa', createdAt: ago(25), subscription: sub('spark', 5), following: ['u_p1', 'u_p2'] })
   ];
   const P = (id, producerId, name, category, price, unit, quantity, location, photos, description, views, x) =>
-    ({ id, producerId, name, category, price, unit, quantity, location, images: photos.map(U), description, views, sold: 0, status: 'active', example: true, createdAt: ago(x), updatedAt: ago(x) });
+    ({ id, producerId, name, category, price, unit, quantity, location, images: photos.map(U), description, views, sold: 0, status: 'active', example: true, createdAt: ago(x), updatedAt: ago(x), harvestedAt: ago(Math.min(x, 2)), storage: defaultStorage(category, name), likes: [] });
   d.products = [
     P('p_plantain', 'u_p1', 'Banane plantain', 'fruits', 3500, 'régime', 40, 'Douala – PK14', ['1571771894821-ce9b6c11b08e', '1603833665858-e61d17a86224'], 'Régimes de plantain fermes, récoltés à la commande. Idéal pour les frites, le plantain bouilli ou le ndolé.', 256, 3),
     P('p_tomate', 'u_p1', 'Tomates fraîches', 'legumes', 700, 'kg', 300, 'Douala – PK14', ['1546094096-0df4bcaaa337', '1592924357228-91a4daadcfea'], 'Tomates mûres et fermes cueillies le matin. Disponibles en cageots pour restaurants et revendeurs.', 198, 1),
@@ -998,7 +1099,7 @@ async function exampleData() {
   const items = (...arr) => arr.map(([pid, qty]) => { const p = d.products.find(x => x.id === pid); return { productId: pid, name: p.name, price: p.price, unit: p.unit, qty, image: cover(p), category: p.category }; });
   const O = (id, buyerId, producerId, its, status, created, extra = {}) => {
     const b = d.users.find(u => u.id === buyerId), pr = d.users.find(u => u.id === producerId);
-    const o = { id, buyerId, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status, createdAt: created, delivery: 'pickup', address: '', phone: b.phone, note: '', example: true, buyerName: b.name, producerName: pr.farmName, ...extra };
+    const o = { id, buyerId, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status, createdAt: created, delivery: 'pickup', address: '', transport: '', phone: b.phone, note: '', example: true, payment: { method: 'cash', status: status === 'completed' ? 'confirmed' : 'unpaid' }, buyerName: b.name, producerName: pr.farmName, ...extra };
     const path = status === 'cancelled' ? ['pending', 'cancelled'] : STATUS_FLOW.slice(0, STATUS_FLOW.indexOf(status) + 1);
     o.history = path.map((s, i) => ({ status: s, at: created + i * 5 * 36e5, by: i === 0 ? 'acheteur' : 'producteur' }));
     o.updatedAt = o.history[o.history.length - 1].at; return o;
@@ -1047,17 +1148,18 @@ const Store = {
   },
   repair() {
     const d = this.data, b = baseData();
-    ['notifications', 'reports', 'messages'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+    ['notifications', 'reports', 'messages', 'reviews'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     ['carts', 'favorites', 'conversations'].forEach(k => { if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) d[k] = {}; });
     d.settings = Object.assign(b.settings, d.settings || {});
     d.settings.contact = Object.assign(baseData().settings.contact, d.settings.contact || {});
     d.settings.social = Object.assign(baseData().settings.social, d.settings.social || {});
+    d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
     if (!['new', 'demo', 'live'].includes(d.mode)) d.mode = 'live';
     const dedupe = arr => { const seen = new Set(); return arr.filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id)); };
-    ['users', 'products', 'orders', 'notifications', 'reports', 'messages'].forEach(k => { d[k] = dedupe(d[k]); });
+    ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => { d[k] = dedupe(d[k]); });
     d.users.forEach(u => { if (!u.subscription) u.subscription = { plan: 'basic' }; if (!Array.isArray(u.following)) u.following = []; if (!u.status) u.status = 'active'; });
-    d.products.forEach(p => { p.price = Number(p.price) || 0; p.quantity = Math.max(0, Number(p.quantity) || 0); p.views = Number(p.views) || 0; p.sold = Number(p.sold) || 0; if (!p.status) p.status = 'active'; if (!Array.isArray(p.images)) p.images = p.image ? [p.image] : []; });
-    d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; });
+    d.products.forEach(p => { p.price = Number(p.price) || 0; p.quantity = Math.max(0, Number(p.quantity) || 0); p.views = Number(p.views) || 0; p.sold = Number(p.sold) || 0; if (!p.status) p.status = 'active'; if (!Array.isArray(p.images)) p.images = p.image ? [p.image] : []; if (!Array.isArray(p.likes)) p.likes = []; if (!p.harvestedAt) p.harvestedAt = p.createdAt; if (!p.storage) p.storage = defaultStorage(p.category, p.name); });
+    d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' }; });
   },
   save() {
     if (!this.storageOK) return;
@@ -1066,7 +1168,7 @@ const Store = {
   },
   allIds() {
     const d = this.data, s = new Set();
-    ['users', 'products', 'orders', 'notifications', 'reports', 'messages'].forEach(k => d[k].forEach(x => s.add(x.id)));
+    ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => d[k].forEach(x => s.add(x.id)));
     Object.values(d.conversations).forEach(l => (l || []).forEach(c => s.add(c.id)));
     return s;
   },
@@ -1086,6 +1188,8 @@ const Store = {
     d.orders = d.orders.filter(o => !o.example && !exUsers.has(o.buyerId) && !exUsers.has(o.producerId));
     d.notifications = d.notifications.filter(n => !n.example && !exUsers.has(n.userId));
     d.reports = d.reports.filter(r => !exProducts.has(r.productId));
+    d.reviews = d.reviews.filter(r => !exProducts.has(r.productId) && !exUsers.has(r.userId));
+    d.products.forEach(p => { p.likes = (p.likes || []).filter(id => !exUsers.has(id)); });
     Object.keys(d.carts).forEach(k => { if (exUsers.has(k)) delete d.carts[k]; else d.carts[k] = (d.carts[k] || []).filter(i => !exProducts.has(i.productId)); });
     Object.keys(d.favorites).forEach(k => { if (exUsers.has(k)) delete d.favorites[k]; else d.favorites[k] = (d.favorites[k] || []).filter(id => !exProducts.has(id)); });
     Object.keys(d.conversations).forEach(k => { if (exUsers.has(k)) delete d.conversations[k]; });
@@ -1186,19 +1290,31 @@ const Orders = {
     }
     const groups = {};
     lines.forEach(l => { const p = Store.product(l.productId); (groups[p.producerId] = groups[p.producerId] || []).push({ p, qty: l.qty }); });
-    const created = [];
-    Object.entries(groups).forEach(([producerId, arr]) => {
-      const producer = Store.user(producerId);
-      const its = arr.map(({ p, qty }) => ({ productId: p.id, name: p.name, price: p.price, unit: p.unit, qty, image: cover(p), category: p.category }));
-      arr.forEach(({ p, qty }) => { p.quantity -= qty; });
-      const now = Date.now();
-      const o = { id: Store.newId('o'), buyerId: buyer.id, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status: 'pending',
-        delivery: details.delivery, address: details.address, phone: details.phone, note: details.note,
-        buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'acheteur' }] };
-      Store.data.orders.push(o); created.push(o);
-      notify(producerId, 'Nouvelle commande', `${buyer.name} a commandé ${its.map(i => `${i.qty} ${i.unit} de ${i.name}`).join(', ')} — ${fcfa(o.total)}.`, '#/dashboard/orders', 'fa-bag-shopping');
-    });
+    const created = Object.entries(groups).map(([producerId, arr]) => this.create(buyer, producerId, arr, details));
     Cart.clear(buyer.id); Store.save(); return { orders: created };
+  },
+  /* Crée une commande pour un producteur (stock réservé). details : delivery, address, transport, date, phone, note, payMethod */
+  create(buyer, producerId, arr, details) {
+    const producer = Store.user(producerId);
+    const its = arr.map(({ p, qty }) => ({ productId: p.id, name: p.name, price: p.price, unit: p.unit, qty, image: cover(p), category: p.category }));
+    arr.forEach(({ p, qty }) => { p.quantity -= qty; });
+    const now = Date.now();
+    const o = { id: Store.newId('o'), buyerId: buyer.id, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status: 'pending',
+      delivery: details.delivery, address: details.address || '', transport: details.delivery === 'delivery' ? (details.transport || 'libre') : '', wantedDate: details.date || '',
+      phone: details.phone, note: details.note || '', payment: { method: details.payMethod || 'cash', status: 'unpaid' },
+      buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'acheteur' }] };
+    Store.data.orders.push(o);
+    const dm = deliveryOf(o.transport);
+    notify(producerId, o.delivery === 'delivery' ? 'Nouvelle demande de livraison' : 'Nouvelle commande', `${buyer.name} a commandé ${its.map(i => `${i.qty} ${i.unit} de ${i.name}`).join(', ')} — ${fcfa(o.total)}${o.delivery === 'delivery' ? ` · livraison ${dm ? dm.name.toLowerCase() : ''} à ${o.address}` : ''}.`, '#/dashboard/orders', o.delivery === 'delivery' ? 'fa-truck-fast' : 'fa-bag-shopping');
+    return o;
+  },
+  /* Commande directe d'un seul produit (bouton « Livraison »). */
+  direct(buyer, productId, qty, details) {
+    const p = Store.product(productId);
+    if (!p || p.status !== 'active') return { error: "Ce produit n'est plus disponible." };
+    if (p.producerId === buyer.id) return { error: 'Vous ne pouvez pas commander votre propre produit.' };
+    if (qty > p.quantity) return { error: `Il ne reste que ${p.quantity} ${p.unit}.` };
+    const o = this.create(buyer, p.producerId, [{ p, qty }], details); Store.save(); return { order: o };
   },
   setStatus(orderId, status, actor) {
     const o = Store.order(orderId); if (!o) return { error: 'Commande introuvable.' };
@@ -1327,13 +1443,14 @@ function renderFooter() {
     <div class="footer-grid">
       <div>${brandHtml(false)}
         <p class="mt-2" style="max-width:340px">Connecter les producteurs. Dynamiser l'agriculture. La marketplace qui relie directement producteurs et acheteurs à Douala et dans tout le Cameroun.</p>
-        ${socials.length || normPhone(c.whatsapp) ? `<div class="socials">${socials.map(x => `<a class="social-a" href="${esc(safeUrl(so[x[0]]))}" target="_blank" rel="noopener" aria-label="${x[2]}"><button tabindex="-1"><i class="fa-brands ${x[1]}"></i></button></a>`).join('')}${normPhone(c.whatsapp) ? `<a href="${waLink(normPhone(c.whatsapp), 'Bonjour GreenFlow,')}" target="_blank" rel="noopener" aria-label="WhatsApp"><button tabindex="-1"><i class="fa-brands fa-whatsapp"></i></button></a>` : ''}</div>` : ''}
+        ${socials.length ? `<div class="socials">${socials.map(x => `<a class="social-a" href="${esc(safeUrl(so[x[0]]))}" target="_blank" rel="noopener" aria-label="${x[2]}"><button tabindex="-1"><i class="fa-brands ${x[1]}"></i></button></a>`).join('')}</div>` : ''}
       </div>
       <div><h4>Plateforme</h4><ul><li><a href="#/market">Marketplace</a></li><li><a href="#/producers">Producteurs</a></li><li><a href="#/how">Comment ça marche</a></li><li><a href="#/pricing">Tarifs</a></li><li><a href="#/ai">GreenFlow AI 2.0</a></li></ul></div>
       <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
       <div><h4>Contact</h4><ul>
         ${c.address ? `<li><i class="fa-solid fa-location-dot"></i>&nbsp; ${esc(c.address)}</li>` : ''}
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
+        ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
         ${isEmail(c.email) ? `<li><a href="mailto:${esc(c.email)}"><i class="fa-solid fa-envelope"></i>&nbsp; ${esc(c.email)}</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="#/contact"><i class="fa-solid fa-paper-plane"></i>&nbsp; Formulaire de contact</a></li></ul></div>
@@ -1350,13 +1467,14 @@ function productCard(p) {
   <article class="pcard">
     <button class="pcard-img" data-action="open-product" data-id="${p.id}" aria-label="Voir ${esc(p.name)}">
       ${img(cover(p), p.name, c.emoji)}
-      <span class="pcard-badges">${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.example ? '<span class="badge demo">Exemple</span>' : ''}${p.quantity <= 0 ? '<span class="badge red">Épuisé</span>' : ''}${n > 1 ? `<span class="badge"><i class="fa-regular fa-images"></i>${n}</span>` : ''}</span>
+      <span class="pcard-badges">${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.example ? '<span class="badge demo">Exemple</span>' : ''}${p.quantity <= 0 ? '<span class="badge red">Épuisé</span>' : freshBadge(p)}${n > 1 ? `<span class="badge"><i class="fa-regular fa-images"></i>${n}</span>` : ''}</span>
     </button>
     <button class="fav-btn ${fav ? 'on' : ''}" data-action="toggle-fav" data-id="${p.id}" aria-pressed="${fav}" aria-label="${fav ? 'Retirer des' : 'Ajouter aux'} favoris"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart"></i></button>
     <div class="pcard-body">
       <span class="pcard-cat">${esc(c.name)}</span>
       <h3><button data-action="open-product" data-id="${p.id}">${esc(p.name)}</button></h3>
       <div class="price">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
+      <div class="row xs muted" style="gap:10px;margin:4px 0 2px">${(() => { const r = ratingOf(p.id); return r.n ? stars(r.avg, r.n) : ''; })()}<span><i class="fa-solid fa-thumbs-up"></i> ${(p.likes || []).length}</span><span><i class="fa-regular fa-comment"></i> ${productReviews(p.id).length}</span></div>
       <div class="pmeta">
         <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}</span>
         <span><i class="fa-solid fa-location-dot"></i>${esc(p.location)}</span>
@@ -1364,7 +1482,7 @@ function productCard(p) {
       </div>
       <div class="pcard-actions">
         <button class="btn btn-primary" data-action="add-cart" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i>Ajouter</button>
-        <button class="btn btn-outline" data-action="contact-wa" data-id="${p.id}"><i class="fa-brands fa-whatsapp"></i>Contacter</button>
+        <button class="btn btn-outline" data-action="delivery-request" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-truck-fast"></i>Livraison</button>
       </div>
     </div>
   </article>`;
@@ -1394,12 +1512,12 @@ function viewHome() {
           <a href="#/market" class="btn btn-primary btn-lg"><i class="fa-solid fa-store"></i>Explorer la marketplace</a>
           <button class="btn btn-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir producteur</button>
         </div>
-        <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-brands fa-whatsapp"></i>Contact WhatsApp</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
+        <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livraison moto, taxi, camion…</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
       </div>
       <div class="hero-visual">
         <div class="hero-img">${img(U('1542838132-92c53300491e'), 'Fruits et légumes frais au marché', '🥬')}</div>
         <div class="float-card a"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${plural(pubs.length, 'produit disponible', 'produits disponibles')}</b><span class="muted">${latest ? 'Dernier ajout : ' + esc(latest.name) : 'Soyez le premier producteur'}</span></span></div>
-        <div class="float-card b"><span class="ic"><i class="fa-brands fa-whatsapp"></i></span><span><b>Contact direct</b><span class="muted">Acheteur ↔ Producteur</span></span></div>
+        <div class="float-card b"><span class="ic"><i class="fa-solid fa-mobile-screen"></i></span><span><b>MoMo · Orange Money</b><span class="muted">Payez le producteur directement</span></span></div>
       </div>
     </div>
   </section>
@@ -1443,7 +1561,7 @@ function viewHome() {
         <ul>
           <li><i class="fa-solid fa-circle-check"></i><span><b>Des produits plus frais</b>, directement de la ferme, de l'étang ou de la coopérative.</span></li>
           <li><i class="fa-solid fa-circle-check"></i><span><b>Des prix transparents</b> en FCFA, avec unité et quantité disponible.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Connaissez votre producteur</b> : localisation, profil, WhatsApp.</span></li>
+          <li><i class="fa-solid fa-circle-check"></i><span><b>Connaissez votre producteur</b> : localisation, profil, numéro de téléphone, avis des acheteurs.</span></li>
           <li><i class="fa-solid fa-circle-check"></i><span><b>Suivez chaque commande</b> d'« en attente » à « terminée ».</span></li>
         </ul>
         <a href="#/market" class="btn btn-primary">Voir les produits <i class="fa-solid fa-arrow-right"></i></a>
@@ -1596,12 +1714,14 @@ function openProductModal(id, countView = true, imgIndex = 0) {
       <h2>${esc(p.name)}</h2>
       <div class="price" style="font-size:26px">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
       <p class="muted mt-1" style="white-space:pre-wrap">${esc(p.description)}</p>
+      ${(() => { const f = freshness(p); return f ? `<div class="fresh-box ${f.cls}"><i class="fa-solid ${f.icon}"></i><div><b>${f.label}</b><br><span class="small">${esc(f.text)}</span></div></div>` : ''; })()}
+      ${p.quality ? qualityHtml(p.quality) : ''}
       <dl class="spec">
         <dt>Disponible</dt><dd>${p.quantity > 0 ? `<span class="badge green">${num(p.quantity)} ${esc(p.unit)} en stock</span>` : '<span class="badge red">Rupture de stock</span>'}</dd>
         <dt>Localisation</dt><dd><i class="fa-solid fa-location-dot" style="color:var(--primary)"></i> ${esc(p.location)}</dd>
-        <dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>
+        <dt>Conservation</dt><dd>${esc(storageOf(p.storage).name)}</dd><dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>${pr && pr.whatsapp ? `<dt>Téléphone</dt><dd>${phoneHtml(pr.whatsapp)}</dd>` : ''}
       </dl>
-      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b><br><span class="small muted">${esc(pr.location)} · ${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>` : ''}
+      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b><br><span class="small muted">${esc(pr.location)} · ${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
       ${own ? `<div class="row mt-2"><a class="btn btn-primary" href="#/dashboard/product-form?id=${p.id}"><i class="fa-solid fa-pen"></i>Modifier le produit</a></div>` : `
       <div class="row mt-2"><div class="qty" role="group" aria-label="Quantité">
         <button type="button" data-action="qty-step" data-target="pd-qty" data-step="-1" aria-label="Diminuer">−</button>
@@ -1609,45 +1729,66 @@ function openProductModal(id, countView = true, imgIndex = 0) {
         <button type="button" data-action="qty-step" data-target="pd-qty" data-step="1" aria-label="Augmenter">+</button></div><span class="small muted">${esc(p.unit)}</span></div>
       <div class="row mt-2">
         <button class="btn btn-primary" style="flex:1" data-action="add-cart-qty" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i>Ajouter au panier</button>
-        <button class="btn btn-wa" style="flex:1" data-action="contact-wa" data-id="${p.id}" data-qty-from="pd-qty"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button>
+        <button class="btn btn-outline" style="flex:1" data-action="delivery-request" data-id="${p.id}" data-qty-from="pd-qty" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-truck-fast"></i>Livraison</button>
       </div>
       <div class="row mt-1">
+        <button class="btn btn-ghost btn-sm ${(p.likes || []).includes(user && user.id) ? 'liked' : ''}" data-action="toggle-like" data-id="${p.id}"><i class="fa-${(p.likes || []).includes(user && user.id) ? 'solid' : 'regular'} fa-thumbs-up"></i>J'aime · ${(p.likes || []).length}</button>
         <button class="btn btn-ghost btn-sm" data-action="toggle-fav" data-id="${p.id}" data-refresh="modal"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart" style="color:var(--red)"></i>${fav ? 'Enregistré' : 'Enregistrer'}</button>
         <button class="btn btn-ghost btn-sm" data-action="share-product" data-id="${p.id}"><i class="fa-solid fa-share-nodes"></i>Partager</button>
         <button class="btn btn-ghost btn-sm" data-action="report-product" data-id="${p.id}"><i class="fa-regular fa-flag"></i>Signaler</button>
       </div>`}
     </div>
   </div>
+  ${reviewsHtml(p, user)}
   ${similar.length ? `<h3 class="mt-4" style="font-size:16px">Produits similaires</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${similar.map(s => `<button class="ai-prod" data-action="open-product" data-id="${s.id}"><span class="thumb">${img(cover(s), s.name, catOf(s.category).emoji)}</span><span><b class="small">${esc(s.name)}</b><br><span class="xs muted">${fcfa(s.price)} / ${esc(s.unit)}</span></span></button>`).join('')}</div>` : ''}
   </div>`, { wide: true, label: p.name });
 }
 
-function openWhatsAppModal(id, qty = 1) {
+function qualityHtml(q) {
+  const E = { excellent: ['Excellent', 'green'], bon: ['Bon', 'green'], moyen: ['Moyen', 'amber'], mediocre: ['Médiocre', 'amber'], impropre: ['Impropre à la vente', 'red'] }[q.etat] || [q.etat, ''];
+  return `<div class="quality-box"><div class="row between"><b><i class="fa-solid fa-wand-magic-sparkles"></i> Contrôle qualité IA</b><span class="badge ${E[1]}">${E[0]} · ${q.score}/100</span></div>
+    ${q.produitDetecte ? `<p class="small mb-1">Produit reconnu : <b>${esc(q.produitDetecte)}</b>${q.correspond === false ? ' <span class="badge red">ne correspond pas à l\'annonce</span>' : ''}</p>` : ''}
+    ${(q.observations || []).length ? `<ul class="small">${q.observations.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
+    ${q.conseils ? `<p class="small mb-1"><b>Conservation :</b> ${esc(q.conseils)}</p>` : ''}
+    <p class="xs muted mb-0">Analyse de ${plural(q.photos || 1, 'photo', 'photos')}${q.video ? ' (dont images extraites d\'une vidéo)' : ''} du producteur le ${fmtDate(q.analyzedAt, true)} par ${esc((AI_MODELS.find(m => m.id === q.model) || { name: 'IA' }).name.replace(/ \(.*\)$/, ''))}. Estimation : vérifiez toujours à la réception.</p></div>`;
+}
+function reviewsHtml(p, user) {
+  const list = productReviews(p.id); const r = ratingOf(p.id); const own = user && user.id === p.producerId;
+  return `<div class="reviews mt-4" id="reviews"><div class="row between"><h3 style="font-size:16px;margin:0">Avis et commentaires (${list.length})</h3>${stars(r.avg, r.n)}</div>
+    ${user ? `<form class="review-form mt-2" data-form="review" data-id="${p.id}" novalidate>
+      ${own ? '' : `<div class="star-pick" role="radiogroup" aria-label="Votre note">${[5, 4, 3, 2, 1].map(i => `<input type="radio" id="st${i}" name="rating" value="${i}"><label for="st${i}" title="${i} étoile(s)">★</label>`).join('')}</div>`}
+      <div class="field mb-1"><label for="rv-text" class="sr-only">Votre commentaire</label><textarea id="rv-text" name="text" maxlength="600" style="min-height:64px" placeholder="${own ? 'Répondre aux acheteurs…' : 'Votre avis sur ce produit (qualité, fraîcheur, accueil…)'}"></textarea></div>
+      <button class="btn btn-primary btn-sm" type="submit"><i class="fa-regular fa-paper-plane"></i>Publier</button></form>`
+    : '<p class="small muted mt-1"><a href="#/login">Connectez-vous</a> pour aimer, noter et commenter.</p>'}
+    <div class="mt-2">${list.map(c => { const a = Store.user(c.userId); return `<div class="review"><div class="row between"><span class="row" style="gap:8px">${avatarHtml(a)}<span><b class="small">${esc(c.userName)}</b>${c.userId === p.producerId ? ' <span class="badge green">Producteur</span>' : ''}<br><span class="xs muted">${timeAgo(c.at)}</span></span></span>${c.rating ? stars(c.rating) : ''}</div>
+      <p class="small mt-1 mb-0" style="white-space:pre-wrap">${esc(c.text)}</p>${user && (user.id === c.userId || user.role === 'admin') ? `<button class="btn btn-ghost btn-xs mt-1" data-action="delete-review" data-id="${c.id}" data-pid="${p.id}"><i class="fa-regular fa-trash-can"></i>Supprimer</button>` : ''}</div>`; }).join('') || '<p class="small muted">Soyez le premier à donner votre avis.</p>'}</div></div>`;
+}
+/* Demande de livraison : l'acheteur écrit où livrer et choisit le moyen de transport. */
+function openDeliveryModal(id, qty = 1) {
   const p = Store.product(id); if (!p) return toast('Produit introuvable.', 'error');
-  const pr = Store.user(p.producerId);
-  if (!pr || !pr.whatsapp) return toast("Ce producteur n'a pas encore indiqué de numéro WhatsApp.", 'warn');
-  const user = Auth.current(); qty = clampInt(qty, 1, Math.max(1, p.quantity));
-  openModal(`${modalHead('<i class="fa-brands fa-whatsapp" style="color:var(--wa)"></i> Contacter le producteur')}
-  <form class="modal-body" data-form="wa" data-id="${p.id}" novalidate>
-    <div class="producer-mini mb-2"><span class="thumb">${img(cover(p), p.name, catOf(p.category).emoji)}</span><span><b>${esc(p.name)}</b><br><span class="small muted">${esc(Auth.displayName(pr))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span></div>
-    ${isExamplePhone(pr.whatsapp) ? `<div class="notice mb-2"><i class="fa-solid fa-flask"></i><p>Annonce d'exemple : ce numéro (${fmtPhone(pr.whatsapp)}) n'appartient à personne. Les vrais producteurs renseignent leur propre numéro.</p></div>` : ''}
+  const user = Auth.current();
+  if (!user) { sessionStorage.setItem('gf_after_login', '#/market?p=' + id); toast('Connectez-vous pour demander une livraison.', 'info'); return go('#/login'); }
+  if (user.id === p.producerId) return toast("C'est votre propre produit.", 'info');
+  if (user.role === 'admin') return toast('Utilisez un compte acheteur ou producteur pour commander.', 'info');
+  const pr = Store.user(p.producerId); qty = clampInt(qty, 1, Math.max(1, p.quantity));
+  const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  openModal(`${modalHead('<i class="fa-solid fa-truck-fast" style="color:var(--primary)"></i> Demander une livraison')}
+  <form class="modal-body" data-form="delivery" data-id="${p.id}" novalidate>
+    <div class="producer-mini mb-2"><span class="thumb">${img(cover(p), p.name, catOf(p.category).emoji)}</span><span style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="small muted">${esc(Auth.displayName(pr))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span>${pr && pr.whatsapp ? phoneHtml(pr.whatsapp) : ''}</div>
     <div class="form-grid">
-      <div class="field"><label for="wa-qty">Quantité (${esc(p.unit)})</label><input id="wa-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}"></div>
-      <div class="field"><label for="wa-name">Votre nom</label><input id="wa-name" name="name" value="${esc(user ? user.name : '')}" maxlength="60" placeholder="Facultatif"></div>
-      <div class="field full"><label for="wa-msg">Votre message</label><textarea id="wa-msg" name="message" maxlength="400" placeholder="ex. Pouvez-vous livrer à Bonamoussadi samedi ?" style="min-height:80px"></textarea></div>
+      <div class="field"><label for="dl-qty">Quantité (${esc(p.unit)}) <span class="req">*</span></label><input id="dl-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}" data-change="dl-total"></div>
+      <div class="field"><label for="dl-date">Date souhaitée</label><input id="dl-date" name="date" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${tomorrow}"></div>
+      <div class="field full"><label>Moyen de livraison <span class="req">*</span></label><div class="transport-pick">${DELIVERY_MODES.map((m, i) => `<label><input type="radio" name="transport" value="${m.id}" ${i === 0 ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
+      <div class="field full"><label for="dl-addr">Où livrer ? <span class="req">*</span></label><textarea id="dl-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie…)">${esc(user.location || '')}</textarea></div>
+      <div class="field"><label for="dl-phone">Votre téléphone <span class="req">*</span></label><input id="dl-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
+      <div class="field"><label for="dl-pay">Paiement <span class="req">*</span></label><select id="dl-pay" name="payMethod">${PAY_METHODS.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
+      <div class="field full"><label for="dl-msg">Votre message au producteur</label><textarea id="dl-msg" name="note" maxlength="400" style="min-height:70px" placeholder="ex. Livrez avant 10 h, appelez-moi en arrivant…"></textarea></div>
     </div>
-    <div class="label mb-1">Aperçu du message</div>
-    <pre id="wa-preview" class="card" style="padding:14px;white-space:pre-wrap;font-family:inherit;font-size:13.5px;background:#F0FDF4;margin:0 0 16px"></pre>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button type="submit" class="btn btn-wa"><i class="fa-brands fa-whatsapp"></i>Ouvrir WhatsApp</button></div>
-  </form>`, { label: 'Contact WhatsApp' });
-  updateWaPreview();
+    <div class="row between mb-2" style="font-weight:800;font-size:17px"><span>Total produits</span><span id="dl-total" style="color:var(--secondary)">${fcfa(p.price * qty)}</span></div>
+    <p class="xs muted">Les frais de transport sont fixés avec le producteur. Le paiement se fait directement au producteur (MoMo, Orange Money ou espèces).</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i>Envoyer la demande</button></div>
+  </form>`, { label: 'Demande de livraison' });
 }
-function waFormData(form) {
-  const p = Store.product(form.dataset.id); const pr = Store.user(p.producerId);
-  const qty = clampInt(form.elements.qty.value, 1, Math.max(1, p.quantity));
-  return { p, pr, qty, text: waMessage({ product: p, producer: pr, qty, buyerName: form.elements.name.value.trim(), message: form.elements.message.value.trim() }) };
-}
-function updateWaPreview() { const f = $('form[data-form="wa"]'); if (f) $('#wa-preview').textContent = waFormData(f).text; }
 function openReportModal(id) {
   const p = Store.product(id); if (!p) return;
   if (!Auth.current()) { toast('Connectez-vous pour signaler une annonce.', 'info'); return go('#/login'); }
@@ -1695,8 +1836,13 @@ function viewProducers() {
       <div class="row" style="flex-wrap:nowrap">${avatarHtml(u, 'md')}<div style="min-width:0"><b>${esc(u.farmName)}</b> ${isSpark(u) ? '<span class="badge spark">Spark</span>' : ''}${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="small muted"><i class="fa-solid fa-location-dot"></i> ${esc(u.location)}</span></div></div>
       <p class="small muted mt-2" style="min-height:44px">${esc((u.bio || 'Pas encore de description.').slice(0, 110))}${(u.bio || '').length > 110 ? '…' : ''}</p>
       <div class="row small muted mb-2"><span><b style="color:var(--text)">${s.products}</b> produits</span>·<span><b style="color:var(--text)">${s.followers}</b> abonnés</span>·<span><b style="color:var(--text)">${s.completed}</b> ventes</span></div>
-      <a href="#/producer/${u.id}" class="btn btn-outline btn-sm btn-block">Voir le profil</a></div>`).join('')}</div>` : emptyState('fa-tractor', 'Aucun producteur trouvé', UI.producersQ ? 'Essayez une autre recherche.' : 'Les producteurs inscrits apparaîtront ici.', '<a href="#/register?role=producer" class="btn btn-primary">Devenir producteur</a>')}
+      <div class="row" style="flex-wrap:nowrap"><a href="#/producer/${u.id}" class="btn btn-outline btn-sm" style="flex:1">Voir le profil</a>${followBtn(u, 'btn-sm')}</div></div>`).join('')}</div>` : emptyState('fa-tractor', 'Aucun producteur trouvé', UI.producersQ ? 'Essayez une autre recherche.' : 'Les producteurs inscrits apparaîtront ici.', '<a href="#/register?role=producer" class="btn btn-primary">Devenir producteur</a>')}
   </div>`;
+}
+function followBtn(u, cls = '') {
+  const me = Auth.current(); if (me && me.id === u.id) return '';
+  const on = me && (me.following || []).includes(u.id);
+  return `<button class="btn ${on ? 'btn-outline' : 'btn-primary'} ${cls}" data-action="toggle-follow" data-id="${u.id}">${on ? '<i class="fa-solid fa-check"></i>Abonné' : "<i class=\"fa-solid fa-plus\"></i>S'abonner"}</button>`;
 }
 function viewProducerProfile(r) {
   const u = Store.user(r.param); if (!u || u.role !== 'producer' || u.status !== 'active') return viewNotFound();
@@ -1708,8 +1854,8 @@ function viewProducerProfile(r) {
       <div style="flex:1;min-width:220px;padding-bottom:6px"><h1 style="font-size:28px;margin:0">${esc(u.farmName)} ${isSpark(u) ? '<span class="badge spark" style="vertical-align:middle">Spark</span>' : ''}</h1>
         <span class="muted"><i class="fa-solid fa-location-dot"></i> ${esc(u.location)} · Membre depuis ${fmtDate(u.createdAt)}</span> ${u.example ? '<span class="badge demo">Exemple</span>' : ''}</div>
       <div class="row" style="padding-bottom:6px">
-        ${me && me.id !== u.id ? `<button class="btn ${following ? 'btn-outline' : 'btn-primary'}" data-action="toggle-follow" data-id="${u.id}">${following ? '<i class="fa-solid fa-check"></i>Abonné' : '<i class="fa-solid fa-plus"></i>Suivre'}</button>` : (!me ? '<a class="btn btn-primary" href="#/login"><i class="fa-solid fa-plus"></i>Suivre</a>' : '')}
-        ${u.whatsapp ? `<button class="btn btn-wa" data-action="wa-producer" data-id="${u.id}"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button>` : ''}
+        ${followBtn(u)}
+        ${u.whatsapp ? phoneHtml(u.whatsapp) : ''}
       </div></div>
     <p class="mt-2" style="max-width:760px;white-space:pre-wrap">${esc(u.bio || "Ce producteur n'a pas encore rédigé de présentation.")}</p>
     <div class="pstats"><div><b>${s.products}</b><span>Produits</span></div><div><b>${num(s.views)}</b><span>Vues</span></div><div><b>${s.followers}</b><span>Abonnés</span></div><div><b>${s.completed}</b><span>Ventes</span></div></div>
@@ -1747,11 +1893,11 @@ const FAQ = [
   ['Comment devenir vendeur ?', 'Créez un compte « Producteur », ou utilisez « Devenir producteur » depuis votre profil acheteur. Vous pourrez ensuite publier vos produits avec photos.'],
   ['Comment ajouter des photos à mes produits ?', 'Dans « Ajouter un produit », touchez « Ajouter des photos » : vous pouvez prendre une photo avec le téléphone ou choisir dans la galerie (5 photos maximum). Elles sont compressées automatiquement.'],
   ['Mes données sont-elles en sécurité ?', 'Les mots de passe sont chiffrés (SHA-256). Les données sont enregistrées sur l\'appareil ; une mise en ligne multi-utilisateurs nécessite un serveur (base de données et authentification serveur).'],
-  ['Que faire en cas de problème avec un produit ?', 'Utilisez le bouton « Signaler » sur l\'annonce. Les administrateurs examinent les signalements et peuvent masquer l\'annonce. Vous pouvez aussi contacter le producteur sur WhatsApp.']
+  ['Que faire en cas de problème avec un produit ?', 'Utilisez le bouton « Signaler » sur l\'annonce. Les administrateurs examinent les signalements et peuvent masquer l\'annonce. Vous pouvez aussi appeler le producteur : son numéro figure sur l\'annonce.']
 ];
 function viewContact() {
   const u = Auth.current(); const c = Store.data.settings.contact;
-  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-whatsapp', 'WhatsApp', `<a target="_blank" rel="noopener" href="${waLink(normPhone(c.whatsapp) || '', 'Bonjour GreenFlow,')}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [isEmail(c.email), 'fa-envelope', 'Email', `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
+  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [isEmail(c.email), 'fa-envelope', 'Email', `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Contact</div><h1>Contactez-nous</h1><p>Nous sommes là pour aider producteurs et acheteurs.</p></div></div>
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad"><h2 class="card-title">Envoyer un message</h2>
@@ -1763,7 +1909,7 @@ function viewContact() {
       </div><button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-paper-plane"></i>Envoyer</button>
       <p class="xs muted mt-1 mb-0">Votre message est transmis à l'équipe dans l'espace d'administration.</p></form></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
-      ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-${x[1] === 'fa-whatsapp' ? 'brands' : 'solid'} ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
+      ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-solid ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
     </div>
   </div>
   <h2 id="faq" class="mt-4" style="font-size:26px">Questions fréquentes</h2>
@@ -1773,7 +1919,7 @@ function viewContact() {
 /* ---------- CONNEXION / INSCRIPTION ---------- */
 function authSide(title, text) {
   return `<aside class="auth-side"><div style="margin-bottom:40px">${brandHtml(false)}</div><h2>${title}</h2><p style="max-width:420px">${text}</p>
-    <ul style="list-style:none;padding:0;display:grid;gap:12px;margin-top:20px"><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Relation directe producteur–acheteur</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Commandes suivies de bout en bout</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Contact WhatsApp intégré</li></ul></aside>`;
+    <ul style="list-style:none;padding:0;display:grid;gap:12px;margin-top:20px"><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Relation directe producteur–acheteur</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Commandes suivies de bout en bout</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Livraison moto, taxi ou camion · paiement MoMo / OM</li></ul></aside>`;
 }
 function pwField(id, name, label, auto) {
   return `<div class="field"><label for="${id}">${label} <span class="req">*</span></label><div class="pw-wrap"><input id="${id}" name="${name}" type="password" autocomplete="${auto}">
@@ -1806,7 +1952,7 @@ function viewRegister(r) {
       <div class="field producer-only ${role === 'producer' ? '' : 'hidden'}"><label for="r-farm">Nom de la ferme / entreprise <span class="req">*</span></label><input id="r-farm" name="farmName" maxlength="60" placeholder="ex. Ferme de la Vallée"></div>
       <div class="field"><label for="r-email">Email <span class="req">*</span></label><input id="r-email" name="email" type="email" autocomplete="email"></div>
       <div class="form-grid">
-        <div class="field"><label for="r-phone">Numéro WhatsApp <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Facultatif pour les acheteurs.</p></div>
+        <div class="field"><label for="r-phone">Numéro de téléphone <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Facultatif pour les acheteurs.</p></div>
         <div class="field"><label for="r-loc">Localisation <span class="req">*</span></label><select id="r-loc" name="location"><option value="">Choisir…</option>${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
       </div>
       ${pwField('r-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
@@ -1845,16 +1991,18 @@ function viewCart() {
       <div class="row between small mt-1"><span>Producteurs (commandes séparées)</span><span>${Object.keys(groups).length}</span></div>
       <div class="row between mt-2" style="font-size:18px;font-weight:800;border-top:1px solid var(--border);padding-top:14px"><span>Total</span><span style="color:var(--secondary)">${fcfa(total)}</span></div>
       ${!user ? `<div class="notice info mt-2"><i class="fa-solid fa-circle-info"></i><p>Connectez-vous ou créez un compte acheteur pour confirmer. Votre panier est conservé.</p></div><a href="#/login" class="btn btn-primary btn-block mt-2" data-action="login-for-checkout">Se connecter pour commander</a>`
-      : user.role !== 'buyer' ? '<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Seuls les comptes acheteurs peuvent commander.</p></div>' : `
+      : user.role === 'admin' ? '<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Le compte administrateur ne passe pas de commandes : utilisez un compte acheteur ou producteur.</p></div>' : `
       <form data-form="checkout" class="mt-2" novalidate>
         <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="label mb-1">Remise</legend>
           <label class="check mb-1"><input type="radio" name="delivery" value="pickup" checked data-change="delivery-change"> Retrait chez le producteur</label>
-          <label class="check"><input type="radio" name="delivery" value="delivery" data-change="delivery-change"> Livraison (à convenir avec le producteur)</label></fieldset>
-        <div class="field hidden" id="addr-field"><label for="co-addr">Adresse de livraison <span class="req">*</span></label><input id="co-addr" name="address" maxlength="160" placeholder="Quartier, point de repère…"></div>
-        <div class="field"><label for="co-phone">Téléphone / WhatsApp <span class="req">*</span></label><input id="co-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
+          <label class="check"><input type="radio" name="delivery" value="delivery" data-change="delivery-change"> Livraison (moto, taxi, camion…)</label></fieldset>
+        <div class="hidden" id="addr-field"><div class="field"><label>Moyen de livraison <span class="req">*</span></label><div class="transport-pick">${DELIVERY_MODES.map((m, i) => `<label><input type="radio" name="transport" value="${m.id}" ${i === 0 ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
+          <div class="field"><label for="co-addr">Où livrer ? <span class="req">*</span></label><textarea id="co-addr" name="address" maxlength="200" style="min-height:64px" placeholder="Quartier, rue, point de repère…"></textarea></div></div>
+        <div class="field"><label for="co-pay">Paiement</label><select id="co-pay" name="payMethod">${PAY_METHODS.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
+        <div class="field"><label for="co-phone">Votre téléphone <span class="req">*</span></label><input id="co-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
         <div class="field"><label for="co-note">Note au producteur</label><textarea id="co-note" name="note" maxlength="300" style="min-height:70px" placeholder="Facultatif"></textarea></div>
         <button class="btn btn-primary btn-block btn-lg" type="submit"><i class="fa-solid fa-check"></i>Confirmer la commande</button>
-        <p class="xs muted mt-1 mb-0"><i class="fa-solid fa-hand-holding-dollar"></i> Pas de paiement en ligne : vous réglez directement le producteur.</p>
+        <p class="xs muted mt-1 mb-0"><i class="fa-solid fa-mobile-screen"></i> Vous payez directement le producteur par MTN MoMo, Orange Money ou en espèces : son numéro s'affiche dans votre commande.</p>
       </form>`}
     </div></div></div>`}</div>`;
 }
@@ -1900,20 +2048,38 @@ function orderActions(o, user) {
   if (user.id === o.buyerId && o.status === 'pending') return `<button class="btn btn-danger btn-sm" data-action="order-status" data-id="${o.id}" data-status="cancelled"><i class="fa-solid fa-xmark"></i>Annuler la commande</button>`;
   return '';
 }
+function deliveryLine(o) {
+  const dm = deliveryOf(o.transport);
+  return o.delivery === 'delivery' ? `<i class="fa-solid ${dm ? dm.icon : 'fa-truck'}"></i> Livraison${dm ? ' par ' + dm.name.toLowerCase() : ''} : ${esc(o.address || '—')}${o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}` : '<i class="fa-solid fa-person-walking"></i> Retrait chez le producteur';
+}
+/* Paiement direct au producteur : MoMo / OM / espèces, avec référence de transaction. */
+function paymentBlock(o, user, persp) {
+  if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' };
+  const pm = payOf(o.payment && o.payment.method) || PAY_METHODS[2]; const st = (o.payment && o.payment.status) || 'unpaid';
+  const pr = Store.user(o.producerId); const num = pr ? (o.payment.method === 'momo' ? pr.momo : o.payment.method === 'om' ? pr.om : '') || pr.whatsapp : '';
+  const badge = st === 'confirmed' ? '<span class="badge green"><i class="fa-solid fa-circle-check"></i>Paiement reçu</span>' : st === 'declared' ? '<span class="badge amber"><i class="fa-regular fa-clock"></i>Paiement déclaré</span>' : '<span class="badge">Non payé</span>';
+  let body = '';
+  if (o.status === 'cancelled') return `<div class="pay-box"><span class="pay-logo" style="background:${pm.color};color:${pm.id === 'cash' ? '#fff' : '#111'}">${pm.short}</span><span class="small">${pm.name}</span> ${badge}</div>`;
+  if (persp === 'buyer' && st === 'unpaid' && pm.id !== 'cash') {
+    body = `<p class="small mb-1">Envoyez <b>${fcfa(o.total)}</b> par ${pm.name} ${num ? `au ${phoneHtml(num)}` : '(le producteur vous communiquera son numéro)'} ${pm.ussd ? `— composez <b>${pm.ussd}</b> sur votre téléphone` : ''}, puis indiquez la référence de la transaction :</p>
+      <form class="row" data-form="pay-ref" data-id="${o.id}" novalidate style="flex-wrap:nowrap"><label class="sr-only" for="ref-${o.id}">Référence</label><input id="ref-${o.id}" name="ref" class="input" maxlength="40" placeholder="ex. MP2412.1234.A56789" style="min-height:38px"><button class="btn btn-primary btn-sm" type="submit">J'ai payé</button></form>`;
+  } else if (persp === 'buyer' && st === 'unpaid') body = `<p class="small mb-0">Vous payez ${fcfa(o.total)} en espèces à la remise.</p>`;
+  else if (st === 'declared') body = `<p class="small mb-1">Référence déclarée : <b>${esc(o.payment.ref)}</b> · ${timeAgo(o.payment.declaredAt)}</p>${persp === 'producer' || user.role === 'admin' ? `<p class="xs muted mb-1">Vérifiez la réception sur votre téléphone (SMS ${pm.short}) avant de confirmer.</p>` : ''}`;
+  const canConfirm = (persp === 'producer' || user.role === 'admin') && st !== 'confirmed';
+  return `<div class="pay-box"><div class="row between"><span class="row" style="gap:8px"><span class="pay-logo" style="background:${pm.color};color:${pm.id === 'cash' ? '#fff' : '#111'}">${pm.short}</span><span class="small"><b>${pm.name}</b></span></span>${badge}</div>${body}
+    ${canConfirm ? `<button class="btn btn-outline btn-sm mt-1" data-action="pay-confirm" data-id="${o.id}"><i class="fa-solid fa-check-double"></i>Confirmer le paiement reçu</button>` : ''}</div>`;
+}
 function orderCard(o, user, persp) {
   const other = persp === 'producer' ? Store.user(o.buyerId) : Store.user(o.producerId);
   const otherName = persp === 'producer' ? o.buyerName : o.producerName;
-  const waText = persp === 'producer'
-    ? `Bonjour ${otherName}, ici ${o.producerName} sur GreenFlow au sujet de votre commande n°${shortId(o.id)} (${fcfa(o.total)}). Statut : ${STATUS_META[o.status].label}.`
-    : `Bonjour ${otherName}, ici ${o.buyerName} sur GreenFlow au sujet de ma commande n°${shortId(o.id)} : ${o.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', ')} (${fcfa(o.total)}).`;
-  const wa = other && other.whatsapp ? other.whatsapp : (persp === 'producer' ? o.phone : '');
+  const tel = persp === 'producer' ? o.phone : (other && other.whatsapp);
   return `<div class="order-card">
     <div class="row between"><div><b>Commande n°${shortId(o.id)}</b> ${statusBadge(o.status)} ${o.example ? '<span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">${fmtDate(o.createdAt, true)} · ${persp === 'producer' ? 'Acheteur' : 'Producteur'} : <b style="color:var(--text)">${esc(otherName)}</b></span></div><b style="font-size:18px;color:var(--secondary)">${fcfa(o.total)}</b></div>
     <div class="small mt-1">${o.items.map(i => `${esc(i.qty)} ${esc(i.unit)} × ${esc(i.name)} <span class="muted">(${fcfa(i.price)})</span>`).join(' · ')}</div>
-    <div class="xs muted mt-1"><i class="fa-solid ${o.delivery === 'delivery' ? 'fa-truck' : 'fa-person-walking'}"></i> ${o.delivery === 'delivery' ? 'Livraison : ' + esc(o.address || '—') : 'Retrait chez le producteur'}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}</div>
+    <div class="xs muted mt-1">${deliveryLine(o)}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}</div>
     ${tracker(o)}
-    <div class="row mt-2">${orderActions(o, user)}<button class="btn btn-ghost btn-sm" data-action="order-details" data-id="${o.id}"><i class="fa-solid fa-list"></i>Détails</button>
-      ${wa ? `<a class="btn btn-outline btn-sm" href="${waLink(wa, waText)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>WhatsApp ${persp === 'producer' ? "l'acheteur" : 'le producteur'}</a>` : ''}</div>
+    ${paymentBlock(o, user, persp)}
+    <div class="row mt-2">${orderActions(o, user)}<button class="btn btn-ghost btn-sm" data-action="order-details" data-id="${o.id}"><i class="fa-solid fa-list"></i>Détails</button>${tel ? phoneHtml(tel) : ''}</div>
   </div>`;
 }
 function openOrderModal(id) {
@@ -1924,7 +2090,7 @@ function openOrderModal(id) {
     <div class="table-wrap mt-2"><table class="table" style="min-width:0"><thead><tr><th>Produit</th><th>Qté</th><th>Prix</th><th style="text-align:right">Sous-total</th></tr></thead><tbody>
       ${o.items.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.qty)} ${esc(i.unit)}</td><td>${fcfa(i.price)}</td><td style="text-align:right">${fcfa(i.price * i.qty)}</td></tr>`).join('')}
       <tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${fcfa(o.total)}</b></td></tr></tbody></table></div>
-    <dl class="spec"><dt>Acheteur</dt><dd>${esc(o.buyerName)}</dd><dt>Producteur</dt><dd>${esc(o.producerName)}</dd><dt>Téléphone</dt><dd>${esc(fmtPhone(o.phone))}</dd><dt>Remise</dt><dd>${o.delivery === 'delivery' ? 'Livraison — ' + esc(o.address) : 'Retrait'}</dd>${o.note ? `<dt>Note</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+    <dl class="spec"><dt>Acheteur</dt><dd>${esc(o.buyerName)}</dd><dt>Producteur</dt><dd>${esc(o.producerName)}</dd><dt>Téléphone</dt><dd>${phoneHtml(o.phone) || '—'}</dd><dt>Remise</dt><dd>${deliveryLine(o)}</dd><dt>Paiement</dt><dd>${esc((payOf(o.payment && o.payment.method) || PAY_METHODS[2]).name)}${o.payment && o.payment.ref ? ' · réf. ' + esc(o.payment.ref) : ''}</dd>${o.note ? `<dt>Note</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
     <h3 style="font-size:15px">Historique</h3><ul class="timeline">${o.history.map(h => `<li><b>${STATUS_META[h.status] ? STATUS_META[h.status].label : esc(h.status)}</b> <span class="muted">· par ${esc(h.by)} · ${fmtDate(h.at, true)}</span></li>`).join('')}</ul>
   </div><div class="modal-foot">${orderActions(o, user)}<button class="btn btn-ghost" data-action="close-modal">Fermer</button></div>`, { label: 'Détails de la commande' });
 }
@@ -1959,10 +2125,10 @@ function producerDashboard(r, user) {
   if (tab === 'products') {
     const limit = listingLimit(user); const activeN = mine.filter(p => p.status === 'active').length;
     c = dashTitle('Mes produits', `${plural(mine.length, 'produit', 'produits')} · ${activeN} actif(s)${limit !== Infinity ? ` sur ${limit} autorisés par votre formule` : ' · annonces illimitées'}`, '<a href="#/dashboard/product-form" class="btn btn-primary"><i class="fa-solid fa-plus"></i>Ajouter</a>') +
-      (mine.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Vues</th><th>Visibilité</th><th>Actions</th></tr></thead><tbody>
+      (mine.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Fraîcheur</th><th>Prix</th><th>Stock</th><th>Vues</th><th>Visibilité</th><th>Actions</th></tr></thead><tbody>
       ${mine.sort((a, b) => b.createdAt - a.createdAt).map(p => `<tr>
         <td><div class="t-prod"><span class="thumb">${img(cover(p), p.name, catOf(p.category).emoji)}</span><span><b>${esc(p.name)}</b><br><span class="xs muted">${esc(p.location)} · ${plural(productImages(p).length, 'photo', 'photos')}</span></span></div></td>
-        <td>${esc(catOf(p.category).name)}</td><td>${fcfa(p.price)}<span class="xs muted"> / ${esc(p.unit)}</span></td>
+        <td>${freshBadge(p) || '<span class="xs muted">—</span>'}${p.quality ? `<br><span class="xs muted">IA : ${p.quality.score}/100</span>` : ''}</td><td>${fcfa(p.price)}<span class="xs muted"> / ${esc(p.unit)}</span></td>
         <td><div class="row" style="flex-wrap:nowrap;gap:6px"><label class="sr-only" for="stk-${p.id}">Stock de ${esc(p.name)}</label><input id="stk-${p.id}" class="input" type="number" min="0" max="1000000" value="${p.quantity}" style="width:96px;min-height:36px;padding:6px 10px"><button class="btn btn-outline btn-xs" data-action="save-stock" data-id="${p.id}" title="Enregistrer le stock" aria-label="Enregistrer le stock"><i class="fa-solid fa-floppy-disk"></i></button></div></td>
         <td>${num(p.views)}</td>
         <td><label class="row" style="gap:8px;flex-wrap:nowrap"><span class="switch"><input type="checkbox" ${p.status === 'active' ? 'checked' : ''} data-change="toggle-product-status" data-id="${p.id}" aria-label="Visible sur la marketplace"><span></span></span><span class="xs">${p.status === 'active' ? 'Visible' : 'Masqué'}</span></label></td>
@@ -2008,8 +2174,9 @@ function productForm(user, editId) {
   const p = editId ? Store.product(editId) : null;
   if (editId && (!p || p.producerId !== user.id)) return emptyState('fa-ban', 'Produit introuvable', 'Vous ne pouvez modifier que vos propres produits.', '<a href="#/dashboard/products" class="btn btn-primary">Retour</a>');
   const formKey = p ? p.id : 'new';
-  if (UI.formKey !== formKey) { UI.formKey = formKey; UI.formImages = p ? productImages(p).slice() : []; }
-  const v = p || { name: '', category: '', description: '', price: '', quantity: '', unit: 'kg', location: user.location || '' };
+  if (UI.formKey !== formKey) { UI.formKey = formKey; UI.formImages = p ? productImages(p).slice() : []; UI.formQuality = p && p.quality ? { ...p.quality } : null; UI.formVideoFrames = null; }
+  const today = new Date().toISOString().slice(0, 10);
+  const v = p || { name: '', category: '', description: '', price: '', quantity: '', unit: 'kg', location: user.location || '', storage: 'ambiant', harvestedAt: Date.now() };
   return dashTitle(p ? 'Modifier le produit' : 'Ajouter un produit', p ? esc(p.name) : 'Une description claire et de bonnes photos donnent confiance aux acheteurs.', '<a href="#/dashboard/products" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i>Retour</a>') + `
   <form class="grid-2" data-form="product" data-id="${p ? p.id : ''}" novalidate>
     <div class="card card-pad"><div class="form-grid">
@@ -2018,6 +2185,8 @@ function productForm(user, editId) {
       <div class="field"><label for="pf-unit">Unité <span class="req">*</span></label><select id="pf-unit" name="unit">${UNITS.map(u => `<option ${v.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
       <div class="field"><label for="pf-price">Prix (FCFA par unité) <span class="req">*</span></label><input id="pf-price" name="price" type="number" inputmode="numeric" min="1" step="1" value="${esc(v.price)}" placeholder="ex. 3500"></div>
       <div class="field"><label for="pf-qty">Quantité disponible <span class="req">*</span></label><input id="pf-qty" name="quantity" type="number" inputmode="numeric" min="0" step="1" value="${esc(v.quantity)}" placeholder="ex. 40"></div>
+      <div class="field"><label for="pf-harv">Date de récolte / production <span class="req">*</span></label><input id="pf-harv" name="harvestedAt" type="date" max="${today}" value="${new Date(v.harvestedAt || v.createdAt || Date.now()).toISOString().slice(0, 10)}"></div>
+      <div class="field"><label for="pf-store">Comment est-il conservé ? <span class="req">*</span></label><select id="pf-store" name="storage">${STORAGE.map(o => `<option value="${o.id}" ${v.storage === o.id ? 'selected' : ''}>${o.name}</option>`).join('')}</select></div>
       <div class="field full"><label for="pf-loc">Localisation <span class="req">*</span></label><input id="pf-loc" name="location" list="city-list" maxlength="60" value="${esc(v.location)}" placeholder="ex. Douala – PK14"><datalist id="city-list">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
       <div class="field full"><label for="pf-desc">Description <span class="req">*</span></label><textarea id="pf-desc" name="description" maxlength="800" placeholder="Variété, fraîcheur, conditionnement, livraison… (10 caractères min.)">${esc(v.description)}</textarea></div>
     </div></div>
@@ -2027,11 +2196,23 @@ function productForm(user, editId) {
       <p class="help mt-1 mb-2 xs muted">Prenez une photo ou choisissez-la dans la galerie (JPEG, PNG, WebP…). Elles sont compressées automatiquement. La première photo est la photo principale.</p>
       <div class="field"><label for="pf-imgurl">…ou ajouter une photo depuis un lien</label><div class="row" style="flex-wrap:nowrap"><input id="pf-imgurl" type="url" placeholder="https://…"><button type="button" class="btn btn-outline" data-action="img-add-url">Ajouter</button></div></div>
       <div class="notice green"><i class="fa-solid fa-lightbulb"></i><p>Astuce : photographiez à la lumière du jour, sur un fond simple, et montrez le conditionnement réel.</p></div>
+      <div class="quality-card mt-2" id="quality-card">${qualityCardHtml()}</div>
       <button class="btn btn-primary btn-block btn-lg mt-2" type="submit"><i class="fa-solid fa-check"></i>${p ? 'Enregistrer les modifications' : 'Publier le produit'}</button>
     </div>
   </form>`;
 }
-function refreshUploader() { const u = $('#uploader'); if (u) u.innerHTML = uploaderHtml(); }
+function refreshUploader() { const u = $('#uploader'); if (u) u.innerHTML = uploaderHtml(); const q = $('#quality-card'); if (q) q.innerHTML = qualityCardHtml(); }
+/* Contrôle qualité par IA : photos du produit + images extraites d'une vidéo. */
+function qualityCardHtml() {
+  const real = typeof aiIsReal === 'function' && aiIsReal(); const q = UI.formQuality; const frames = UI.formVideoFrames;
+  return `<div class="label mb-1"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--primary)"></i> Contrôle qualité par l'IA</div>
+    <p class="xs muted">L'IA examine vos photos (et une vidéo si vous en filmez une) pour évaluer l'état du produit et estimer combien de jours il restera bon selon sa conservation. Le résultat est affiché aux acheteurs.</p>
+    ${frames ? `<div class="row mb-1" style="gap:6px">${frames.map(f => `<img src="data:image/jpeg;base64,${f}" alt="Image de la vidéo" style="width:56px;height:56px;object-fit:cover;border-radius:8px">`).join('')}<button type="button" class="btn btn-ghost btn-xs" data-action="video-clear">Retirer la vidéo</button></div>` : ''}
+    <div class="row"><button type="button" class="btn btn-outline btn-sm" data-action="pick-video"><i class="fa-solid fa-video"></i>${frames ? 'Changer la vidéo' : 'Filmer / ajouter une vidéo'}</button>
+      <button type="button" class="btn btn-primary btn-sm" data-action="quality-analyze" ${real ? '' : 'disabled'}><i class="fa-solid fa-microscope"></i>${q ? 'Refaire l\'analyse' : 'Analyser la qualité'}</button></div>
+    ${real ? '' : '<p class="xs muted mt-1 mb-0">Nécessite la vraie IA : un administrateur l\'active dans Administration → Intelligence artificielle. En attendant, la fraîcheur est estimée à partir de la date de récolte et de la conservation.</p>'}
+    ${q ? `<div class="mt-2">${qualityHtml(q)}</div>` : ''}`;
+}
 
 function profileView(user) {
   const isProd = user.role === 'producer';
@@ -2045,8 +2226,10 @@ function profileView(user) {
       <div class="field"><label for="pp-name">Nom complet <span class="req">*</span></label><input id="pp-name" name="name" maxlength="60" value="${esc(user.name)}"></div>
       ${isProd ? `<div class="field"><label for="pp-farm">Nom de la ferme <span class="req">*</span></label><input id="pp-farm" name="farmName" maxlength="60" value="${esc(user.farmName || '')}"></div>` : ''}
       <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" value="${esc(user.email)}"></div>
-      <div class="field"><label for="pp-wa">Numéro WhatsApp ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
+      <div class="field"><label for="pp-wa">Téléphone ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
       <div class="field"><label for="pp-loc">Localisation <span class="req">*</span></label><input id="pp-loc" name="location" list="city-list2" maxlength="60" value="${esc(user.location || '')}"><datalist id="city-list2">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
+      ${isProd ? `<div class="field"><label for="pp-momo">Numéro MTN MoMo (pour être payé)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
+      <div class="field"><label for="pp-om">Numéro Orange Money</label><input id="pp-om" name="om" type="tel" value="${esc(user.om ? fmtPhone(user.om) : '')}" placeholder="69X XXX XXX"></div>` : ''}
       ${isProd ? `<div class="field full"><label for="pp-bio">Présentation de la ferme</label><textarea id="pp-bio" name="bio" maxlength="600">${esc(user.bio || '')}</textarea></div>` : ''}
     </div><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i>Enregistrer</button></form>
   </div><div>
@@ -2056,7 +2239,7 @@ function profileView(user) {
     ${user.role === 'buyer' ? `<div class="card card-pad mt-2"><div class="card-title"><span><i class="fa-solid fa-tractor" style="color:var(--primary)"></i> Devenir producteur</span></div>
       <p class="small muted">Transformez ce compte en compte producteur pour publier et vendre vos produits. Vos commandes et favoris sont conservés.</p>
       <form data-form="become-producer" novalidate><div class="field"><label for="bp-farm">Nom de la ferme <span class="req">*</span></label><input id="bp-farm" name="farmName" maxlength="60"></div>
-      <div class="field"><label for="bp-wa">Numéro WhatsApp <span class="req">*</span></label><input id="bp-wa" name="whatsapp" type="tel" placeholder="6XX XXX XXX"></div>
+      <div class="field"><label for="bp-wa">Téléphone <span class="req">*</span></label><input id="bp-wa" name="whatsapp" type="tel" placeholder="6XX XXX XXX"></div>
       <button class="btn btn-primary btn-block" type="submit">Passer en compte producteur</button></form></div>` : ''}
   </div></div>`;
 }
@@ -2090,7 +2273,7 @@ function buyerDashboard(r, user) {
   if (tab === 'favorites') {
     const followed = (user.following || []).map(id => Store.user(id)).filter(u => u && u.status === 'active');
     c = dashTitle('Favoris', 'Vos produits enregistrés et les producteurs que vous suivez.') + (favs.length ? `<div class="grid-products">${favs.map(productCard).join('')}</div>` : emptyState('fa-heart', 'Aucun favori', 'Touchez le cœur sur un produit pour l\'enregistrer.', '<a href="#/market" class="btn btn-primary">Voir les produits</a>')) +
-      '<h2 class="mt-4" style="font-size:20px">Producteurs suivis</h2>' + (followed.length ? `<div class="producer-cards">${followed.map(u => `<div class="producer-row">${avatarHtml(u, 'md')}<span style="flex:1;min-width:0"><b>${esc(u.farmName)}</b><br><span class="small muted">${esc(u.location)}</span></span><a class="btn btn-outline btn-sm" href="#/producer/${u.id}">Voir</a>${u.whatsapp ? `<button class="btn btn-wa btn-sm" data-action="wa-producer" data-id="${u.id}" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>` : ''}</div>`).join('')}</div>` : '<p class="muted">Vous ne suivez aucun producteur. <a href="#/producers">Découvrir les producteurs</a></p>');
+      '<h2 class="mt-4" style="font-size:20px">Mes abonnements (fermiers)</h2>' + (followed.length ? `<div class="producer-cards">${followed.map(u => `<div class="producer-row">${avatarHtml(u, 'md')}<span style="flex:1;min-width:0"><b>${esc(u.farmName)}</b><br><span class="small muted">${esc(u.location)}</span></span><a class="btn btn-outline btn-sm" href="#/producer/${u.id}">Voir</a>${followBtn(u, 'btn-sm')}</div>`).join('')}</div>` : '<p class="muted">Vous n\'êtes abonné à aucun fermier. Abonnez-vous pour être prévenu de leurs nouveaux produits. <a href="#/producers">Découvrir les producteurs</a></p>');
   }
   if (tab === 'profile') c = profileView(user);
   if (tab === 'subscription') c = subscriptionView(user);
@@ -2138,7 +2321,7 @@ function viewAdmin(r, user) {
   if (tab === 'subscriptions') {
     const count = id => d.users.filter(u => plan(u) === id).length;
     c = dashTitle('Abonnements', 'Activez un abonnement après réception du paiement (30 jours), ou résiliez-le.') + `<div class="kpis">${kpi('fa-user', count('basic'), 'Basic (gratuit)')}${kpi('fa-tractor', count('producer'), 'Producteur · 2 000 FCFA', 'blue')}${kpi('fa-bolt', count('spark'), 'Spark · 3 000 FCFA', 'amber')}${kpi('fa-sack-dollar', fcfa(paid.reduce((s, u) => s + PLANS[plan(u)].price, 0)), 'Revenu mensuel attendu', 'purple')}</div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Formule</th><th>Début</th><th>Renouvellement</th><th>Actions</th></tr></thead><tbody>${d.users.filter(u => u.role !== 'admin').map(u => `<tr><td><b>${esc(Auth.displayName(u))}</b><br><span class="xs muted">${esc(u.email)}</span></td><td>${esc(PLANS[plan(u)].name)}${u.subRequest ? `<br><span class="badge amber">Demande : ${esc(PLANS[u.subRequest.plan].name.replace('GreenFlow ', ''))}</span>` : ''}</td><td class="small">${plan(u) !== 'basic' && u.subscription.startedAt ? fmtDate(u.subscription.startedAt) : '—'}</td><td class="small">${plan(u) !== 'basic' && u.subscription.renewsAt ? fmtDate(u.subscription.renewsAt) : '—'}</td>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Formule</th><th>Début</th><th>Renouvellement</th><th>Actions</th></tr></thead><tbody>${d.users.filter(u => u.role !== 'admin').map(u => `<tr><td><b>${esc(Auth.displayName(u))}</b><br><span class="xs muted">${esc(u.email)}</span></td><td>${esc(PLANS[plan(u)].name)}${u.subRequest ? `<br><span class="badge amber">Demande : ${esc(PLANS[u.subRequest.plan].name.replace('GreenFlow ', ''))}</span>${u.subRequest.method ? `<br><span class="xs">${esc(payOf(u.subRequest.method).name)}${u.subRequest.ref ? ' · réf. <b>' + esc(u.subRequest.ref) + '</b>' : ' · pas encore payé'}</span>` : ''}` : ''}</td><td class="small">${plan(u) !== 'basic' && u.subscription.startedAt ? fmtDate(u.subscription.startedAt) : '—'}</td><td class="small">${plan(u) !== 'basic' && u.subscription.renewsAt ? fmtDate(u.subscription.renewsAt) : '—'}</td>
       <td><div class="actions">${['spark', ...(u.role === 'producer' && d.settings.producerPlanEnabled ? ['producer'] : [])].filter(pl => pl !== plan(u)).map(pl => `<button class="btn btn-outline btn-xs" data-action="admin-set-sub" data-id="${u.id}" data-plan="${pl}">Activer ${PLANS[pl].name.replace('GreenFlow ', '')}</button>`).join('')}${plan(u) !== 'basic' ? `<button class="btn btn-danger btn-xs" data-action="admin-set-sub" data-id="${u.id}" data-plan="basic">Résilier</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="5" class="center muted">Aucun utilisateur.</td></tr>'}</tbody></table></div>`;
   }
   if (tab === 'messages') {
@@ -2153,8 +2336,11 @@ function viewAdmin(r, user) {
         <div class="card-title">Coordonnées publiques</div><p class="small muted">Affichées dans le pied de page et la page Contact. Laissez vide pour masquer.</p>
         <div class="field"><label for="st-addr">Adresse</label><input id="st-addr" name="address" maxlength="120" value="${esc(s.contact.address)}"></div>
         <div class="form-grid"><div class="field"><label for="st-phone">Téléphone</label><input id="st-phone" name="phone" type="tel" value="${esc(s.contact.phone ? fmtPhone(normPhone(s.contact.phone) || s.contact.phone) : '')}" placeholder="6XX XXX XXX"></div>
-        <div class="field"><label for="st-wa">WhatsApp</label><input id="st-wa" name="whatsapp" type="tel" value="${esc(s.contact.whatsapp ? fmtPhone(normPhone(s.contact.whatsapp) || s.contact.whatsapp) : '')}" placeholder="6XX XXX XXX"></div></div>
+        <div class="field"><label for="st-wa">Mobile / WhatsApp</label><input id="st-wa" name="whatsapp" type="tel" value="${esc(s.contact.whatsapp ? fmtPhone(normPhone(s.contact.whatsapp) || s.contact.whatsapp) : '')}" placeholder="6XX XXX XXX"></div></div>
         <div class="form-grid"><div class="field"><label for="st-email">Email</label><input id="st-email" name="email" type="email" value="${esc(s.contact.email)}"></div><div class="field"><label for="st-hours">Horaires</label><input id="st-hours" name="hours" maxlength="60" value="${esc(s.contact.hours)}"></div></div>
+        <div class="card-title mt-2">Paiement des abonnements</div><p class="small muted">Numéros sur lesquels les utilisateurs paient leur abonnement.</p>
+        <div class="form-grid"><div class="field"><label for="st-momo">MTN MoMo</label><input id="st-momo" name="payMomo" type="tel" value="${esc(s.payment.momo ? fmtPhone(s.payment.momo) : '')}" placeholder="67X XXX XXX"></div><div class="field"><label for="st-om">Orange Money</label><input id="st-om" name="payOm" type="tel" value="${esc(s.payment.om ? fmtPhone(s.payment.om) : '')}" placeholder="69X XXX XXX"></div></div>
+        <div class="field"><label for="st-payname">Nom du bénéficiaire</label><input id="st-payname" name="payName" maxlength="60" value="${esc(s.payment.name)}" placeholder="ex. GreenFlow SARL"></div>
         <div class="card-title mt-2">Réseaux sociaux</div>
         ${[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok']].map(x => `<div class="field"><label for="st-${x[0]}">${x[1]} (lien)</label><input id="st-${x[0]}" name="${x[0]}" type="url" value="${esc(s.social[x[0]])}" placeholder="https://…"></div>`).join('')}
         <label class="row between mb-2" style="flex-wrap:nowrap"><span><b>Abonnement Producteur (2 000 FCFA / mois)</b><br><span class="small muted">Afficher cette formule sur la page Tarifs.</span></span><span class="switch"><input type="checkbox" name="producerPlanEnabled" ${s.producerPlanEnabled ? 'checked' : ''}><span></span></span></label>
@@ -2207,7 +2393,7 @@ function aiGreeting() {
   return `<p>Bonjour${u ? ' ' + esc(u.name.split(' ')[0]) : ''} ! Je suis <b>GreenFlow AI 2.0</b> 🌱</p>
   ${real ? `<p>Je suis propulsé par <b>${esc(aiModelName())}</b> (Anthropic) et je connais le catalogue actuel de la marketplace. Vous pouvez aussi m'envoyer une photo (produit, plante, récolte).</p>`
     : `<p><span class="badge amber">Assistant local</span> L'IA n'est pas encore activée par l'administrateur : je réponds avec des règles simples et les données réelles de la marketplace. Je ne suis pas une IA.</p>`}
-  <p>Je peux vous aider à :</p><ul><li>trouver des produits et comparer les prix</li><li>composer un panier selon votre budget</li><li>comprendre les commandes, la livraison et les formules</li><li>conseiller les producteurs (vente, conservation, saisons)</li></ul>`;
+  <p>Je peux vous aider à :</p><ul><li>trouver des produits, comparer prix, fraîcheur et avis</li><li>composer un panier selon votre budget</li><li>comprendre les commandes, la livraison et les formules</li><li>expliquer tout le site : livraison, paiement MoMo / OM, abonnements</li><li>répondre à vos questions d'agriculture, d'élevage, de cuisine… et bien plus</li></ul>`;
 }
 function viewAI() {
   const c = aiCurrent(); const mode = aiMode(); const u = Auth.current();
@@ -2298,31 +2484,50 @@ function aiMd(text) {
   return html.replace(/<p><div class="ai-prods">/g, '<div class="ai-prods">');
 }
 
-/* Contexte envoyé à l'IA : la marketplace réelle de ce navigateur. */
+/* Guide complet du site, donné à l'IA pour qu'elle connaisse tout le logiciel. */
+const APP_GUIDE = `GUIDE COMPLET DE GREENFLOW (le site/logiciel sur lequel tu es intégré)
+Pages : Accueil · Marketplace (recherche, 8 catégories : Fruits, Légumes, Céréales, Tubercules, Élevage, Volaille, Poisson, Transformés ; filtres ville et prix max ; tri) · Producteurs (liste et profils) · GreenFlow AI (toi) · Tarifs · Contact & FAQ · Panier · Tableau de bord · Administration.
+Comptes : inscription gratuite comme Acheteur ou Producteur (nom, email, téléphone, ville, mot de passe de 8 caractères minimum). Un acheteur peut devenir producteur depuis Tableau de bord → Profil. Les producteurs peuvent aussi acheter chez d'autres producteurs.
+Fiche produit : photos (jusqu'à 5), prix en FCFA par unité, stock, localisation, conservation, date de récolte, badge de fraîcheur, contrôle qualité IA, numéro de téléphone du producteur (bouton copier / appeler), boutons Ajouter au panier, Livraison, J'aime, Favoris (enregistrer), Partager, Signaler, et une section Avis et commentaires (note de 1 à 5 étoiles + commentaire ; le producteur peut répondre).
+Fraîcheur : chaque produit a une date de récolte et un mode de conservation (ambiant, ombre aérée, réfrigéré/glace, congelé, séché/fumé, animal vivant). Le site estime chaque jour combien de jours le produit reste bon ; badges : Très frais, Frais, À consommer vite, Fraîcheur à vérifier. Si le producteur a lancé le contrôle qualité IA (photos + vidéo filmée), l'estimation de l'IA est utilisée et diminue avec les jours.
+Contrôle qualité IA (producteur) : Tableau de bord → Ajouter/Modifier un produit → ajouter des photos ou « Filmer / ajouter une vidéo » → « Analyser la qualité ». L'IA donne un état (excellent, bon, moyen, médiocre, impropre), une note sur 100, des observations, des conseils de conservation et les jours restants. Refaire l'analyse avec une photo du jour pour mettre à jour.
+Commander : 1) panier puis Confirmer (retrait ou livraison) — une commande par producteur ; ou 2) bouton « Livraison » sur un produit : quantité, date souhaitée, moyen de livraison (Moto, Tricycle, Taxi, Voiture, Camionnette, Camion, ou au choix du producteur), adresse « Où livrer ? », téléphone, mode de paiement, message au producteur. Les frais de transport se fixent avec le producteur.
+Statuts : En attente → Acceptée → En préparation → Prête → Terminée (ou Annulée ; l'acheteur peut annuler tant que c'est En attente ; le stock est remis). Le producteur gère tout dans Tableau de bord → Commandes. Notifications via la cloche.
+Paiement : directement au producteur, par MTN Mobile Money (code *126#), Orange Money (code #150#) ou espèces à la remise. Le numéro MoMo/OM du producteur s'affiche dans la commande ; après avoir payé, l'acheteur saisit la référence de transaction et clique « J'ai payé » ; le producteur vérifie le SMS et clique « Confirmer le paiement reçu ». GreenFlow n'encaisse pas l'argent et ne débite pas automatiquement les comptes.
+S'abonner à un fermier : bouton « S'abonner » sur le profil d'un producteur, la liste des producteurs ou une fiche produit → on reçoit une notification à chaque nouveau produit. Liste dans Tableau de bord → Favoris → Mes abonnements.
+Formules : Basic gratuit (10 annonces), Producteur 2 000 FCFA/mois (50 annonces, si activée), Spark 3 000 FCFA/mois (mise en avant, statistiques avancées, annonces illimitées). Demande sur la page Tarifs, paiement MoMo/OM au numéro de GreenFlow avec la référence, puis activation par l'administrateur pour 30 jours.
+Producteur — tableau de bord : Vue d'ensemble, Mes produits (stock modifiable, masquer/afficher, modifier, supprimer), Ajouter un produit, Commandes, Historique des ventes, Statistiques (Spark), Profil (photo de profil, photo de couverture, numéros MoMo et Orange Money, présentation), Abonnement.
+Acheteur — tableau de bord : commandes et paiements, favoris, abonnements aux fermiers, profil.
+Administration : utilisateurs (suspendre/supprimer), modération des produits, commandes, signalements, abonnements (activer/résilier), messages de contact, intelligence artificielle, paramètres (coordonnées, numéros de paiement, réseaux sociaux, export, remise à zéro).
+Données : enregistrées dans le navigateur de l'appareil (version actuelle sans serveur central).`;
+function aiUserContext(u) {
+  if (!u) return 'Visiteur non connecté.';
+  const lines = [`Utilisateur connecté : ${u.name} (${roleLabel(u.role)}${u.location ? ', ' + u.location : ''}), formule ${PLANS[plan(u)].name}.`];
+  const ords = (u.role === 'producer' ? Orders.forProducer(u.id) : Orders.forBuyer(u.id)).slice(0, 8);
+  if (ords.length) lines.push('Ses commandes récentes :\n' + ords.map(o => `- n°${shortId(o.id)} ${fmtDate(o.createdAt)} | ${o.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', ')} | ${o.total} FCFA | ${STATUS_META[o.status].label} | ${o.delivery === 'delivery' ? 'livraison ' + ((deliveryOf(o.transport) || {}).name || '') + ' à ' + o.address : 'retrait'} | paiement ${(payOf(o.payment && o.payment.method) || {}).name || ''} (${{ unpaid: 'non payé', declared: 'déclaré', confirmed: 'reçu' }[(o.payment && o.payment.status) || 'unpaid']}) | ${u.role === 'producer' ? 'acheteur ' + o.buyerName : 'producteur ' + o.producerName}`).join('\n'));
+  if (u.role === 'producer') { const mine = Store.data.products.filter(p => p.producerId === u.id); if (mine.length) lines.push('Ses produits :\n' + mine.map(p => { const f = freshness(p); return `- ${p.name} | ${p.price} FCFA/${p.unit} | stock ${p.quantity} | ${p.status === 'active' ? 'visible' : 'masqué'} | ${f ? f.text : ''}${p.quality ? ` | qualité IA ${p.quality.etat} ${p.quality.score}/100` : ''} | ${p.views} vues, ${(p.likes || []).length} j'aime, ${productReviews(p.id).length} avis`; }).join('\n')); }
+  const fol = (u.following || []).map(id => Store.user(id)).filter(Boolean); if (fol.length) lines.push('Abonné aux fermiers : ' + fol.map(x => x.farmName).join(', ') + '.');
+  return lines.join('\n');
+}
 function aiSystemPrompt() {
   const u = Auth.current(); const prods = Store.publicProducts().filter(p => p.quantity > 0).slice(0, 200);
-  const catalog = prods.map(p => { const pr = Store.user(p.producerId); return `- id=${p.id} | ${p.name} | ${catOf(p.category).name} | ${p.price} FCFA / ${p.unit} | stock ${p.quantity} ${p.unit} | ${p.location} | producteur : ${pr ? Auth.displayName(pr) : '?'}${p.example ? ' | EXEMPLE' : ''}`; }).join('\n');
-  const plans = Object.values(PLANS).filter(p => p.id !== 'producer' || Store.data.settings.producerPlanEnabled).map(p => `${p.name} : ${p.price ? p.price + ' FCFA/mois' : 'gratuit'} — ${p.features.join(', ')}`).join('\n');
-  return `Tu es GreenFlow AI 2.0, l'assistant de GreenFlow, une marketplace agricole basée à Douala (Cameroun) qui relie directement producteurs et acheteurs.
-Réponds dans la langue de l'utilisateur (français par défaut), de façon chaleureuse, claire et concise. Utilise un markdown simple (gras, listes) et des montants en FCFA.
+  const catalog = prods.map(p => { const pr = Store.user(p.producerId); const f = freshness(p); const r = ratingOf(p.id); return `- id=${p.id} | ${p.name} | ${catOf(p.category).name} | ${p.price} FCFA / ${p.unit} | stock ${p.quantity} ${p.unit} | ${p.location} | ${pr ? Auth.displayName(pr) : '?'} | ${f ? f.label + ' (' + f.text + ')' : ''}${p.quality ? ` | qualité IA ${p.quality.etat} ${p.quality.score}/100` : ''}${r.n ? ` | note ${r.avg.toFixed(1)}/5 (${r.n} avis)` : ''} | ${(p.likes || []).length} j'aime${p.example ? ' | EXEMPLE' : ''}`; }).join('\n');
+  return `Tu es GreenFlow AI 2.0, l'assistant intelligent de GreenFlow, une marketplace agricole basée à Douala (Cameroun) qui relie directement producteurs et acheteurs.
+Tu es un expert polyvalent : tu connais parfaitement ce site (guide ci-dessous), et tu peux aussi répondre à TOUTES les autres questions — agriculture, élevage, pêche, maladies des plantes, conservation, recettes camerounaises, commerce, prix, gestion, technologie, culture générale, etc. Ne refuse pas une question sous prétexte qu'elle ne concerne pas GreenFlow : réponds-y simplement et utilement. Si tu n'es pas sûr, donne ta meilleure réponse en le signalant, plutôt que de dire non.
+Réponds dans la langue de l'utilisateur (français par défaut), de façon chaleureuse, concrète et concise. Utilise un markdown simple (gras, listes) et des montants en FCFA. Pour expliquer une fonction du site, donne les étapes exactes (menus et boutons).
 
-Fonctionnement de GreenFlow :
-- Les acheteurs ajoutent des produits au panier puis confirment ; une commande est créée par producteur. Statuts : En attente → Acceptée → En préparation → Prête → Terminée (ou Annulée).
-- Remise : retrait chez le producteur ou livraison à convenir avec lui. Chaque produit a un bouton WhatsApp qui prépare un message au producteur.
-- Aucun paiement en ligne : l'acheteur règle directement le producteur (espèces, Mobile Money…). Conseille de confirmer prix, quantité et livraison par écrit avant de payer.
-- Formules :\n${plans}\nL'utilisateur demande l'activation sur la page Tarifs ; l'équipe GreenFlow l'active après règlement.
-- Pour vendre : créer un compte producteur, puis Tableau de bord → Ajouter un produit (photos, prix, quantité, localisation).
+${APP_GUIDE}
 
 Catalogue actuel (produits en stock) :
 ${catalog || '(aucun produit en stock pour le moment)'}
 
 Règles :
 - Pour recommander un produit du catalogue, écris son marqueur seul sur sa propre ligne : [[produit:ID]] (l'application l'affiche comme une fiche cliquable). Maximum 5 produits par réponse.
-- N'invente jamais de produits, de prix, de producteurs, de stocks ou de numéros. Si rien ne correspond, dis-le et propose une alternative ou la recherche dans la marketplace.
+- N'invente jamais de produits, de prix, de producteurs, de stocks ou de numéros de la marketplace : utilise uniquement le catalogue. Si rien ne correspond, dis-le et propose une alternative proche du catalogue.
 - Les produits marqués EXEMPLE sont des annonces de démonstration : précise-le si tu les recommandes.
-- Pour les conseils agricoles, sanitaires ou vétérinaires, reste prudent et général, et recommande de confirmer auprès d'un technicien agricole ou d'un vétérinaire local.
-- Si l'utilisateur envoie une photo, décris ce que tu vois avec prudence et relie-la au catalogue si c'est pertinent.
-${u ? `Utilisateur connecté : ${u.name} (${roleLabel(u.role)}${u.location ? ', ' + u.location : ''}).` : 'Visiteur non connecté.'}
+- Pour la santé humaine ou animale, donne des conseils utiles et recommande un professionnel (vétérinaire, technicien agricole, médecin) si la situation est sérieuse.
+- Si l'utilisateur envoie une photo, analyse-la (produit, état, fraîcheur, maladie de plante…) et relie-la au catalogue si c'est pertinent.
+${aiUserContext(u)}
 Date : ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`;
 }
 /* Historique au format de l'API Messages (alternance user/assistant, photos en base64). */
@@ -2354,11 +2559,12 @@ function aiHttpError(status, body) {
   return new AIError(`Erreur du service d'IA (code ${status})${apiMsg}.`, 'server');
 }
 /* Appel direct à l'API Anthropic en streaming (Server-Sent Events). */
-async function aiCallAnthropic({ system, messages, maxTokens = 8000, onText, signal }) {
+async function aiCallAnthropic({ system, messages, maxTokens = 8000, onText, signal, schema }) {
   const key = aiKeyGet(); if (!key) throw new AIError("Aucune clé API n'est enregistrée dans ce navigateur.", 'config');
   const model = aiSettings().aiModel || CONFIG.anthropic.defaultModel;
   const headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': CONFIG.anthropic.version, 'anthropic-dangerous-direct-browser-access': 'true' };
   const body = { model, max_tokens: maxTokens, system, messages, stream: true, output_config: { effort: 'low' } };
+  if (schema) body.output_config.format = { type: 'json_schema', schema };
   if (model === 'claude-opus-5-5' || model === 'claude-sonnet-5-5') { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
   let res;
   try { res = await fetch(CONFIG.anthropic.url, { method: 'POST', headers, body: JSON.stringify(body), signal }); }
@@ -2382,16 +2588,87 @@ async function aiCallAnthropic({ system, messages, maxTokens = 8000, onText, sig
   return { text, stop, model };
 }
 /* Appel via votre propre serveur (la clé reste côté serveur). Réponse attendue : JSON { "reply": "…" }. */
-async function aiCallProxy({ system, messages, signal }) {
+async function aiCallProxy({ system, messages, signal, schema }) {
   const url = safeUrl(aiSettings().aiEndpoint); if (!url) throw new AIError("Adresse du serveur d'IA invalide.", 'config');
   let res;
-  try { res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: aiSettings().aiModel, system, messages }), signal }); }
+  try { res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: aiSettings().aiModel, system, messages, schema: schema || undefined }), signal }); }
   catch (e) { if (e.name === 'AbortError') throw new AIError('Délai dépassé : pas de réponse du serveur.', 'timeout'); throw new AIError("Impossible de joindre le serveur d'IA (adresse, CORS ou connexion).", 'network'); }
   let j = null; try { j = await res.json(); } catch (e) { /* ignore */ }
   if (!res.ok) throw aiHttpError(res.status, j);
   const reply = j && (typeof j.reply === 'string' ? j.reply : (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
   if (!reply) throw new AIError('Le serveur a répondu sans texte.', 'server');
   return { text: reply, stop: j.stop_reason || null, model: j.model || aiSettings().aiModel };
+}
+/* Appel IA générique (non affiché en direct), avec sortie JSON structurée si un schéma est fourni. */
+async function aiComplete({ system, messages, schema, maxTokens = 6000, timeout = 120000 }) {
+  const call = async sch => {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), timeout);
+    try { return aiMode() === 'direct' ? await aiCallAnthropic({ system, messages, maxTokens, signal: ctrl.signal, schema: sch }) : await aiCallProxy({ system, messages, signal: ctrl.signal, schema: sch }); }
+    finally { clearTimeout(t); }
+  };
+  try { return await call(schema); }
+  catch (e) { if (schema && e.kind === 'request') return call(null); throw e; }
+}
+function parseJsonLoose(t) { const s = String(t || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b < a) throw new AIError("Réponse de l'IA illisible.", 'server'); return JSON.parse(s.slice(a, b + 1)); }
+const QUALITY_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['produit_detecte', 'correspond', 'etat', 'score', 'jours_restants', 'observations', 'conseils_conservation'],
+  properties: {
+    produit_detecte: { type: 'string', description: 'Ce que montrent les images' },
+    correspond: { type: 'boolean', description: "Les images montrent bien le produit de l'annonce" },
+    etat: { type: 'string', enum: ['excellent', 'bon', 'moyen', 'mediocre', 'impropre'] },
+    score: { type: 'integer', description: 'Note de qualité de 0 à 100' },
+    jours_restants: { type: 'integer', description: 'Nombre de jours pendant lesquels le produit restera bon à partir d\'aujourd\'hui, avec la conservation indiquée' },
+    observations: { type: 'array', items: { type: 'string' }, description: '2 à 5 observations visuelles précises' },
+    conseils_conservation: { type: 'string' }
+  }
+};
+async function analyzeQuality(form) {
+  const el = form.elements; const name = el.name.value.trim(); const cat = el.category.value; const storage = el.storage.value; const harv = el.harvestedAt.value;
+  if (!name || !cat) throw new AIError("Indiquez d'abord le nom et la catégorie du produit.", 'config');
+  const blocks = [];
+  for (const ref of (UI.formImages || []).slice(0, 4)) {
+    try {
+      if (String(ref).startsWith('idb:')) { const b = await ImageStore.toBase64(ref); if (b) blocks.push({ type: 'image', source: { type: 'base64', media_type: b.type, data: b.data } }); }
+      else if (safeUrl(ref)) blocks.push({ type: 'image', source: { type: 'url', url: ref } });
+    } catch (e) { /* ignore */ }
+  }
+  (UI.formVideoFrames || []).forEach(f => blocks.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f } }));
+  if (!blocks.length) throw new AIError('Ajoutez au moins une photo ou une vidéo du produit.', 'config');
+  const days = harv ? Math.max(0, Math.floor((Date.now() - new Date(harv + 'T12:00').getTime()) / DAY)) : 0;
+  blocks.push({ type: 'text', text: `Produit annoncé : « ${name} » (catégorie ${catOf(cat).name}). Récolté/produit il y a ${days} jour(s). Conservation : ${storageOf(storage).name}. Lieu : Douala, climat chaud et humide.
+${UI.formVideoFrames ? `Les ${UI.formVideoFrames.length} dernières images sont extraites d'une vidéo filmée par le producteur.` : ''}
+Évalue la qualité et la fraîcheur visibles. Estime le nombre de jours pendant lesquels il restera bon à partir d'aujourd'hui avec cette conservation (0 s'il n'est plus vendable). Sois honnête et précis ; si les images sont floues ou insuffisantes, baisse la note et dis-le dans les observations. Réponds uniquement avec l'objet JSON demandé.` });
+  const system = "Tu es un inspecteur qualité agroalimentaire expert des produits agricoles d'Afrique centrale. Tu évalues l'état de produits frais à partir de photos, en français.";
+  const r = await aiComplete({ system, messages: [{ role: 'user', content: blocks }], schema: QUALITY_SCHEMA });
+  if (r.stop === 'refusal') throw new AIError("L'IA n'a pas pu analyser ces images.", 'request');
+  const j = parseJsonLoose(r.text);
+  const etat = ['excellent', 'bon', 'moyen', 'mediocre', 'impropre'].includes(j.etat) ? j.etat : 'moyen';
+  return { etat, score: clampInt(j.score, 0, 100), joursRestants: clampInt(j.jours_restants, 0, 3650), produitDetecte: String(j.produit_detecte || '').slice(0, 80), correspond: j.correspond !== false,
+    observations: (Array.isArray(j.observations) ? j.observations : []).slice(0, 6).map(x => String(x).slice(0, 200)), conseils: String(j.conseils_conservation || '').slice(0, 400),
+    analyzedAt: Date.now(), model: r.model, storage, photos: blocks.length - 1, video: !!UI.formVideoFrames };
+}
+/* Extrait 3 images d'une vidéo (début, milieu, fin) pour l'analyse. */
+function extractVideoFrames(file, count = 3) {
+  return new Promise((resolve, reject) => {
+    if (!/^video\//.test(file.type)) return reject(new Error("Ce fichier n'est pas une vidéo."));
+    if (file.size > 200 * 1024 * 1024) return reject(new Error('Vidéo trop lourde (200 Mo maximum).'));
+    const url = URL.createObjectURL(file); const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    const frames = []; let i = 0;
+    const fail = () => { URL.revokeObjectURL(url); reject(new Error('Impossible de lire cette vidéo (format non pris en charge par le navigateur).')); };
+    v.onerror = fail;
+    v.onloadedmetadata = () => {
+      const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+      const times = Array.from({ length: count }, (_, k) => Math.min(dur - 0.05, dur * (k + 0.5) / count));
+      const grab = () => {
+        const r = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); frames.push(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        if (++i < times.length) v.currentTime = times[i]; else { URL.revokeObjectURL(url); resolve(frames); }
+      };
+      v.onseeked = grab; v.currentTime = times[0];
+    };
+    setTimeout(() => { if (!frames.length) fail(); }, 30000);
+  });
 }
 async function aiAsk(conv) {
   const system = aiSystemPrompt(); const messages = await aiApiMessages(conv);
@@ -2486,14 +2763,24 @@ function aiLocalReply(raw, hasImage) {
   }
   if (has('saison', 'pluie', 'seche', 'planter', 'plantation', 'recolte'))
     return out(`<p>À Douala et dans le Littoral, le climat est humide avec une <b>longue saison des pluies (environ mars à novembre)</b> et une <b>période plus sèche (environ décembre à février)</b>. En général :</p><ul><li>Beaucoup de légumes sont plus faciles à produire et à transporter en saison sèche.</li><li>Le plantain et la banane sont produits toute l'année.</li><li>Les zones d'altitude (Buea, Ouest) fournissent pomme de terre, carotte et chou.</li></ul><p class="xs muted">Information générale : pour vos décisions de plantation, renseignez-vous auprès des services agricoles locaux (délégations du MINADER).</p>`);
-  if (has('paiement', 'payer', 'mobile money', 'momo', 'orange money', 'argent'))
+  if (false)
     return out("<p>GreenFlow <b>n'encaisse aucun paiement en ligne</b>. Vous réglez directement le producteur, à la remise ou par Mobile Money entre vous.</p><p>💡 Confirmez prix, quantité et livraison par écrit sur WhatsApp avant de payer, et ne payez que ce que vous avez reçu.</p>", ['Comment passer une commande ?', 'Comment fonctionne la livraison ?']);
-  if (has('livr', 'retrait', 'transport', 'recuperer'))
+  if (has('retrait', 'recuperer'))
     return out(`<p>À la confirmation, choisissez <b>retrait chez le producteur</b> ou <b>livraison</b> (avec votre adresse). Les conditions et frais de livraison se fixent directement avec le producteur.</p><p>Suivez chaque commande : En attente → Acceptée → En préparation → Prête → Terminée, dans <a href="#/dashboard/orders">votre tableau de bord</a>.</p>`);
-  if (has('whatsapp', 'contacter', 'appeler', 'telephone', 'numero'))
-    return out('<p>Chaque produit a un bouton <b>WhatsApp</b> : GreenFlow prépare un message avec le produit, la quantité, le prix et votre note. Vous n\'avez plus qu\'à l\'envoyer.</p>');
+  if (has('livr', 'moto', 'taxi', 'camion', 'transport', 'voiture'))
+    return out(`<p>Pour vous faire livrer, touchez <b>Livraison</b> sur un produit (ou choisissez « Livraison » dans le panier) :</p><ol style="padding-left:20px;margin:6px 0"><li>la quantité et la date souhaitée,</li><li>le <b>moyen de livraison</b> : ${DELIVERY_MODES.map(m => m.name.toLowerCase()).join(', ')},</li><li><b>où livrer</b> (quartier, repère),</li><li>votre téléphone, le paiement (MoMo, Orange Money ou espèces) et un message.</li></ol><p>Le producteur reçoit la demande, fixe les frais de transport avec vous et met à jour le statut. Suivi dans <a href="#/dashboard/orders">vos commandes</a>.</p>`, ['Comment payer avec MoMo ?', 'Je cherche des tomates']);
+  if (has('momo', 'mobile money', 'orange money', ' om', 'payer', 'paiement', 'argent'))
+    return out(`<p>Vous payez <b>directement le producteur</b> :</p><ul><li><b>MTN MoMo</b> : composez <b>*126#</b> et envoyez le montant au numéro MoMo affiché dans votre commande.</li><li><b>Orange Money</b> : composez <b>#150#</b> et envoyez au numéro OM affiché.</li><li>ou <b>espèces</b> à la remise.</li></ul><p>Ensuite, dans <a href="#/dashboard/orders">Mes commandes</a>, saisissez la <b>référence de la transaction</b> (reçue par SMS) et touchez « J'ai payé ». Le producteur confirme la réception.</p>`, ['Comment fonctionne la livraison ?']);
+  if (has('frais', 'fraicheur', 'qualite', 'pourri', 'abime', 'bon etat', 'encore bon'))
+    return out(`<p>Chaque produit affiche un <b>badge de fraîcheur</b> (Très frais, Frais, À consommer vite, Fraîcheur à vérifier) calculé chaque jour à partir de la date de récolte et du mode de conservation.</p><p>Les producteurs peuvent aussi lancer le <b>contrôle qualité IA</b> : l'IA examine leurs photos ou une vidéo, note l'état sur 100 et estime les jours restants. Le résultat apparaît sur la fiche produit.</p>${all.filter(p => { const f = freshness(p); return f && f.level === 'tres'; }).length ? `<p>Produits très frais en ce moment :</p>${aiProds(all.filter(p => { const f = freshness(p); return f && f.level === 'tres'; }).slice(0, 4))}` : ''}`);
+  if (has('aimer', 'like', 'commentaire', 'commenter', 'avis', 'note', 'etoile'))
+    return out("<p>Ouvrez un produit : touchez <b>J'aime</b>, et en bas de la fiche, dans <b>Avis et commentaires</b>, choisissez une note de 1 à 5 étoiles et écrivez votre commentaire. Le producteur est prévenu et peut répondre. Pour signaler un problème, utilisez <b>Signaler</b>.</p>");
+  if (has('suivre', 'fermier') || (has('abonner', 'abonne') && has('producteur', 'ferme', 'agriculteur')))
+    return out("<p>Pour vous <b>abonner à un fermier</b>, touchez « S'abonner » sur son profil, dans la liste des <a href=\"#/producers\">producteurs</a> ou sur une fiche produit. Vous recevrez une notification à chacun de ses nouveaux produits. Retrouvez-les dans Tableau de bord → Favoris.</p>", ['Voir les producteurs']);
+  if (has('telephone', 'numero', 'appeler', 'contacter', 'whatsapp'))
+    return out("<p>Le <b>numéro du producteur</b> est affiché sur chaque fiche produit et sur son profil : touchez-le pour appeler, ou l'icône de copie pour l'utiliser dans WhatsApp ou un SMS.</p>");
   if (has('spark', 'abonnement', 'formule', 'tarif', 'premium'))
-    return out(`<p>Formules GreenFlow :</p><ul><li><b>Basic</b> — gratuit : accès complet, contact WhatsApp, jusqu'à 10 annonces.</li>${Store.data.settings.producerPlanEnabled ? '<li><b>Producteur</b> — 2 000 FCFA/mois : jusqu\'à 50 annonces et outils de gestion.</li>' : ''}<li><b>Spark</b> — 3 000 FCFA/mois : mise en avant, statistiques avancées, annonces illimitées.</li></ul><p>Demandez l'activation sur la <a href="#/pricing">page Tarifs</a> : l'équipe vous contacte pour le règlement.</p>`);
+    return out(`<p>Formules GreenFlow :</p><ul><li><b>Basic</b> — gratuit : accès complet, contact des producteurs, jusqu'à 10 annonces.</li>${Store.data.settings.producerPlanEnabled ? '<li><b>Producteur</b> — 2 000 FCFA/mois : jusqu\'à 50 annonces et outils de gestion.</li>' : ''}<li><b>Spark</b> — 3 000 FCFA/mois : mise en avant, statistiques avancées, annonces illimitées.</li></ul><p>Demandez l'activation sur la <a href="#/pricing">page Tarifs</a> : l'équipe vous contacte pour le règlement.</p>`);
   if (has('devenir', 'vendre', 'compte producteur', 'publier', 'ajouter un produit', 'ajouter produit'))
     return out('<p>Pour vendre sur GreenFlow :</p><ol style="padding-left:20px;margin:6px 0"><li><a href="#/register?role=producer">Créez un compte producteur</a> (ou passez en producteur depuis votre profil acheteur).</li><li><b>Tableau de bord → Ajouter un produit</b> : photos, nom, catégorie, prix en FCFA, unité, quantité, localisation.</li><li>Recevez les commandes, acceptez-les et mettez à jour leur statut.</li></ol>', ['Conseils pour vendre plus', "C'est quoi Spark ?"]);
   if (has('comment', 'etape') && has('command', 'acheter', 'achat'))
@@ -2510,7 +2797,8 @@ function aiLocalReply(raw, hasImage) {
     return out(`<p>${cheap ? 'Du moins cher au plus cher, j\'ai' : "J'ai"} trouvé <b>${plural(pool.length, 'produit', 'produits')}</b>${catHit && !matches.length ? ` dans <b>${catHit.name}</b>` : ''}${cityHit ? ` vers <b>${esc(cityHit)}</b>` : ''} :</p>${aiProds(sorted.slice(0, 5))}
       ${pool.length > 1 ? `<p class="small">Prix : de <b>${fcfa(Math.min(...prices))}</b> à <b>${fcfa(Math.max(...prices))}</b> (les unités diffèrent).</p>` : ''}`, ["J'ai un budget de 10 000 FCFA", 'Comment passer une commande ?']);
   }
-  if (aiTerms(raw).length) return out(`<p>Je ne trouve pas « <b>${esc(raw.slice(0, 60))}</b> » en stock pour le moment. 😕</p>${emptyNote}<p>Essayez un autre nom (plantain, tilapia, œufs…) ou parcourez la <a href="#/market">marketplace</a>.</p>`, ['Quelles catégories existent ?']);
+  const popular = sortedForHome().slice(0, 4);
+  if (aiTerms(raw).length) return out(`<p>Je n'ai pas de « <b>${esc(raw.slice(0, 60))}</b> » en stock pour le moment${popular.length ? ', mais voici ce qui est disponible et apprécié en ce moment :' : '.'}</p>${popular.length ? aiProds(popular) : emptyNote}<p class="xs muted">Je suis l'assistant local (sans IA) : pour des réponses à toutes vos questions, l'administrateur peut activer la vraie IA.</p>`, ['Quelles catégories existent ?', 'Comment fonctionne la livraison ?']);
   return out("<p>Je suis l'assistant local (sans IA) : je comprends un nombre limité de sujets. Essayez :</p><ul><li>🔎 « je cherche du plantain », « poisson le moins cher »</li><li>💰 « budget 15 000 FCFA pour 4 personnes »</li><li>🛒 commandes, livraison, paiement</li><li>🌱 conseils producteurs et conservation</li></ul>");
 }
 
@@ -2526,10 +2814,11 @@ export default {
     const cors = { 'Access-Control-Allow-Origin': ALLOWED_ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (req.method !== 'POST' || req.headers.get('Origin') !== ALLOWED_ORIGIN) return new Response('Interdit', { status: 403, headers: cors });
-    const { model, system, messages } = await req.json();
+    const { model, system, messages, schema } = await req.json();
     const m = MODELS.includes(model) ? model : MODELS[0];
     const body = { model: m, max_tokens: 8000, system: String(system).slice(0, 60000), messages: (messages || []).slice(-24), output_config: { effort: 'low' } };
     const headers = { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '${CONFIG.anthropic.version}' };
+    if (schema) body.output_config.format = { type: 'json_schema', schema };
     if (m !== 'claude-haiku-5-5') { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
     const j = await r.json();
@@ -2554,7 +2843,7 @@ function adminAIView() {
       ${key ? '<button type="button" class="btn btn-ghost btn-sm mb-2" data-action="ai-forget-key"><i class="fa-regular fa-trash-can"></i>Supprimer la clé de ce navigateur</button>' : ''}
     </div>
     <div class="ai-opt" data-for="proxy" ${s.aiMode === 'proxy' ? '' : 'hidden'}>
-      <div class="field"><label for="ai-endpoint">Adresse de votre serveur d'IA (https)</label><input id="ai-endpoint" name="aiEndpoint" type="url" value="${esc(s.aiEndpoint)}" placeholder="https://greenflow-ai.votre-compte.workers.dev"><p class="help">Le serveur garde la clé secrète. Il reçoit { model, system, messages } et répond { "reply": "…" }. Exemple prêt à l'emploi ci-contre.</p></div>
+      <div class="field"><label for="ai-endpoint">Adresse de votre serveur d'IA (https)</label><input id="ai-endpoint" name="aiEndpoint" type="url" value="${esc(s.aiEndpoint)}" placeholder="https://greenflow-ai.votre-compte.workers.dev"><p class="help">Le serveur garde la clé secrète. Il reçoit { model, system, messages, schema } et répond { "reply": "…" }. Exemple prêt à l'emploi ci-contre.</p></div>
     </div>
     <div class="ai-opt" data-for="ai" ${s.aiMode === 'local' ? 'hidden' : ''}>
       <div class="field"><label for="ai-model">Modèle</label><select id="ai-model" name="aiModel">${AI_MODELS.map(m => `<option value="${m.id}" ${s.aiModel === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
@@ -2563,7 +2852,7 @@ function adminAIView() {
   </form>
   <div class="card card-pad">
     <div class="card-title">Ce que fait l'IA</div>
-    <ul class="small" style="padding-left:18px"><li>Répond aux acheteurs et producteurs en français (ou dans leur langue).</li><li>Connaît le catalogue réel (produits en stock, prix, villes) et affiche des fiches cliquables.</li><li>Analyse les photos envoyées (produits, plantes, récoltes).</li><li>N'invente ni prix ni produits : consigne donnée au modèle.</li></ul>
+    <ul class="small" style="padding-left:18px"><li>Répond aux acheteurs et producteurs en français (ou dans leur langue).</li><li>Connaît le catalogue réel (produits en stock, prix, villes) et affiche des fiches cliquables.</li><li>Analyse les photos envoyées (produits, plantes, récoltes).</li><li>Connaît tout le fonctionnement du site, les commandes et produits de l'utilisateur connecté, et répond aussi aux questions générales.</li><li>Contrôle qualité : évalue l'état des produits sur photos et vidéos et estime les jours restants.</li><li>N'invente ni prix ni produits : consigne donnée au modèle.</li></ul>
     <p class="small muted">Coût : facturé par Anthropic selon l'usage (quelques FCFA par conversation avec Haiku, davantage avec Opus). Les messages et le catalogue sont envoyés à Anthropic pour générer les réponses.</p>
     <div class="card-title mt-2">Serveur sécurisé (Cloudflare Worker)</div>
     <pre class="code">${esc(AI_WORKER_CODE)}</pre>
@@ -2631,10 +2920,15 @@ function afterLogin(user) {
   go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : (user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview'));
 }
 
+async function handleVideo(f) {
+  try { toast('Extraction des images de la vidéo…', 'info'); UI.formVideoFrames = await extractVideoFrames(f); refreshUploader(); toast('Vidéo prête : lancez « Analyser la qualité ».'); }
+  catch (e) { toast(e.message || 'Vidéo illisible.', 'error'); }
+}
 /* Photos : appareil photo, galerie ou glisser-déposer. */
 async function handleFiles(files, target) {
-  files = Array.from(files || []).filter(f => /^image\//.test(f.type));
-  if (!files.length) return toast('Choisissez une image (JPEG, PNG, WebP…).', 'warn');
+  files = Array.from(files || []).filter(f => target === 'video' ? /^video\//.test(f.type) : /^image\//.test(f.type));
+  if (!files.length) return toast(target === 'video' ? 'Choisissez une vidéo.' : 'Choisissez une image (JPEG, PNG, WebP…).', 'warn');
+  if (target === 'video') return handleVideo(files[0]);
   if (!ImageStore.ok) return toast('Le stockage des photos est indisponible dans ce navigateur.', 'error');
   try {
     if (target === 'product') {
@@ -2649,6 +2943,9 @@ async function handleFiles(files, target) {
       const ref = await ImageStore.put(await compressImage(files[0], target === 'avatar' ? 512 : 1800, 0.85));
       removeImages([u[target]]); u[target] = ref; Store.save();
       toast(target === 'avatar' ? 'Photo de profil mise à jour.' : 'Photo de couverture mise à jour.'); render();
+    } else if (target === 'video') {
+      toast('Extraction des images de la vidéo…', 'info');
+      UI.formVideoFrames = await extractVideoFrames(files[0]); refreshUploader(); toast('Vidéo prête : lancez « Analyser la qualité ».');
     } else if (target === 'ai') {
       const ref = await ImageStore.put(await compressImage(files[0], 1024, 0.8));
       UI.aiAttach = ref; renderChat(); const ta = $('#ai-input'); if (ta) ta.focus();
@@ -2695,21 +2992,43 @@ const Actions = {
     try { if (navigator.share) { await navigator.share({ title: p.name, text, url }); return; } await navigator.clipboard.writeText(url); toast('Lien copié dans le presse-papiers.'); }
     catch (e) { if (e && e.name === 'AbortError') return; toast('Partage impossible : copiez le lien depuis la barre d\'adresse.', 'warn'); }
   },
-  'contact-wa': el => { const q = el.dataset.qtyFrom ? document.getElementById(el.dataset.qtyFrom) : null; openWhatsAppModal(el.dataset.id, q ? q.value : 1); },
-  'wa-producer': el => {
-    const u = Store.user(el.dataset.id); if (!u || !u.whatsapp) return toast('Aucun numéro WhatsApp indiqué.', 'warn');
-    if (isExamplePhone(u.whatsapp)) return toast("Profil d'exemple : ce numéro n'appartient à personne.", 'warn');
-    window.open(waLink(u.whatsapp, `Bonjour ${Auth.displayName(u)}, j'ai trouvé votre profil sur GreenFlow et j'aimerais en savoir plus sur vos produits.`), '_blank', 'noopener');
+  'delivery-request': el => { const q = el.dataset.qtyFrom ? document.getElementById(el.dataset.qtyFrom) : null; openDeliveryModal(el.dataset.id, q ? q.value : 1); },
+  'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast('Numéro copié : ' + el.dataset.text); } catch (e) { toast(el.dataset.text, 'info'); } },
+  'toggle-like': el => {
+    const u = Auth.current(); const p = Store.product(el.dataset.id); if (!p) return;
+    if (!u) { toast("Connectez-vous pour aimer un produit.", 'info'); return go('#/login'); }
+    p.likes = p.likes || []; const i = p.likes.indexOf(u.id);
+    if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(u.id); if (u.id !== p.producerId) notify(p.producerId, "Nouveau j'aime", `${u.name} aime « ${p.name} ».`, '#/dashboard/products', 'fa-thumbs-up'); }
+    Store.save(); openProductModal(p.id, false);
+  },
+  'delete-review': el => {
+    const u = Auth.current(); const r = (Store.data.reviews || []).find(x => x.id === el.dataset.id); if (!u || !r || !(u.id === r.userId || u.role === 'admin')) return;
+    Store.data.reviews = Store.data.reviews.filter(x => x.id !== r.id); Store.save(); toast('Commentaire supprimé.'); openProductModal(el.dataset.pid, false);
+  },
+  'pay-confirm': el => {
+    const u = Auth.current(); const o = Store.order(el.dataset.id); if (!u || !o || !(u.id === o.producerId || u.role === 'admin')) return;
+    confirmModal({ title: 'Confirmer le paiement ?', text: `Confirmez seulement si vous avez bien reçu ${fcfa(o.total)} (vérifiez votre SMS ${(payOf(o.payment.method) || {}).short || ''}).`, confirm: 'Oui, paiement reçu', onConfirm: () => {
+      o.payment.status = 'confirmed'; o.payment.confirmedAt = Date.now(); notify(o.buyerId, 'Paiement confirmé', `${o.producerName} a confirmé la réception de ${fcfa(o.total)} (commande n°${shortId(o.id)}).`, '#/dashboard/orders', 'fa-circle-check');
+      Store.save(); toast('Paiement confirmé.'); render();
+    } });
+  },
+  'pick-video': () => { UI.pickTarget = 'video'; const fp = $('#video-picker'); fp.value = ''; fp.click(); },
+  'video-clear': () => { UI.formVideoFrames = null; refreshUploader(); },
+  'quality-analyze': async el => {
+    const f = el.closest('form'); el.disabled = true; const old = el.innerHTML; el.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Analyse en cours…';
+    try { UI.formQuality = await analyzeQuality(f); toast(`Analyse terminée : ${UI.formQuality.etat} (${UI.formQuality.score}/100). Enregistrez le produit.`); refreshUploader(); }
+    catch (e) { console.warn(e); toast(e.message || "L'analyse a échoué.", 'error'); el.disabled = false; el.innerHTML = old; }
   },
   'report-product': el => openReportModal(el.dataset.id),
   'market-cat': el => { UI.market.cat = el.dataset.cat; UI.market.page = 1; refreshMarket(); },
   'market-page': el => { UI.market.page = Number(el.dataset.page); refreshMarket(true); },
   'market-reset': () => { resetMarket(); if (location.hash.includes('?')) location.hash = '#/market'; else render(); },
   'toggle-follow': el => {
-    const u = Auth.current(); if (!u) { toast('Connectez-vous pour suivre un producteur.', 'info'); return go('#/login'); }
+    const u = Auth.current(); if (!u) { toast("Connectez-vous pour vous abonner à un fermier.", 'info'); return go('#/login'); }
     const i = u.following.indexOf(el.dataset.id);
-    if (i >= 0) u.following.splice(i, 1); else { u.following.push(el.dataset.id); notify(el.dataset.id, 'Nouvel abonné', `${u.name} suit maintenant votre ferme.`, '', 'fa-user-plus'); }
-    Store.save(); toast(i >= 0 ? 'Vous ne suivez plus ce producteur.' : 'Vous suivez ce producteur.'); render();
+    if (i >= 0) u.following.splice(i, 1); else { u.following.push(el.dataset.id); notify(el.dataset.id, 'Nouvel abonné', `${u.name} s'est abonné à votre ferme.`, '', 'fa-user-plus'); }
+    Store.save(); toast(i >= 0 ? 'Abonnement au fermier retiré.' : 'Abonné ! Vous serez prévenu de ses nouveaux produits.');
+    if (el.dataset.refresh === 'modal') openProductModal(el.dataset.pid, false); else render();
   },
 
   // panier
@@ -2766,11 +3085,14 @@ const Actions = {
     const id = el.dataset.plan; const p = PLANS[id];
     if (id === 'producer' && u.role !== 'producer') return toast('La formule Producteur est réservée aux producteurs.', 'warn');
     if (id === 'basic') return confirmModal({ title: 'Revenir à Basic ?', text: 'Votre abonnement payant prend fin immédiatement.', confirm: 'Revenir à Basic', danger: true, onConfirm: () => { u.subscription = { plan: 'basic' }; delete u.subRequest; notifyAdmins('Abonnement résilié', `${Auth.displayName(u)} est revenu à Basic.`, '#/admin/subscriptions', 'fa-bolt'); Store.save(); toast('Vous êtes sur GreenFlow Basic.'); render(); } });
-    confirmModal({ title: `Demander ${p.name} ?`, text: `Une demande d'activation (${fcfa(p.price)} / mois) sera envoyée à l'équipe GreenFlow, qui vous contactera pour le règlement puis activera la formule. Aucun paiement n'est demandé ici.`, confirm: 'Envoyer la demande', onConfirm: () => {
-      u.subRequest = { plan: id, at: Date.now() };
-      notifyAdmins("Demande d'abonnement", `${Auth.displayName(u)} (${u.email}) demande ${p.name}.`, '#/admin/subscriptions', 'fa-bolt');
-      Store.save(); toast('Demande envoyée. Nous vous contactons pour le règlement.'); render();
-    } });
+    const pay = Store.data.settings.payment; const methods = PAY_METHODS.filter(m => m.id !== 'cash' && normPhone(pay[m.id]));
+    openModal(`${modalHead('Demander ' + esc(p.name))}<form class="modal-body" data-form="sub-request" data-plan="${id}" novalidate>
+      <p>${fcfa(p.price)} / mois, activé pour 30 jours par l'équipe GreenFlow après vérification du paiement.</p>
+      ${methods.length ? `<div class="pay-list">${methods.map(m => `<div class="pay-box"><span class="pay-logo" style="background:${m.color};color:${m.id === 'cash' ? '#fff' : '#111'}">${m.short}</span> <b>${m.name}</b> : ${phoneHtml(pay[m.id])} ${pay.name ? `<span class="xs muted">(${esc(pay.name)})</span>` : ''}<br><span class="xs muted">Composez ${m.ussd} et envoyez ${fcfa(p.price)}.</span></div>`).join('')}</div>
+        <div class="form-grid mt-2"><div class="field"><label for="sr-m">Payé avec</label><select id="sr-m" name="method">${methods.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
+        <div class="field"><label for="sr-ref">Référence de la transaction</label><input id="sr-ref" name="ref" maxlength="40" placeholder="Facultatif si vous payez plus tard"></div></div>`
+        : '<div class="notice info"><i class="fa-solid fa-circle-info"></i><p>L\'équipe GreenFlow vous contactera pour le paiement (MoMo, Orange Money ou espèces).</p></div>'}
+      <div class="row mt-2" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button class="btn btn-primary" type="submit">Envoyer la demande</button></div></form>`, { label: 'Demande d\'abonnement' });
   },
   'cancel-sub-request': () => { const u = Auth.current(); if (!u) return; delete u.subRequest; Store.save(); toast('Demande annulée.'); render(); },
 
@@ -2785,6 +3107,7 @@ const Actions = {
       d.users = d.users.filter(x => x.id !== u.id); delete d.carts[u.id]; delete d.favorites[u.id]; delete d.conversations[u.id];
       d.users.forEach(x => { x.following = (x.following || []).filter(id => id !== u.id); });
       d.notifications = d.notifications.filter(n => n.userId !== u.id);
+      d.reviews = d.reviews.filter(r => r.userId !== u.id); d.products.forEach(p => { p.likes = (p.likes || []).filter(id => id !== u.id); });
       Store.save(); toast('Utilisateur supprimé.'); render();
     } });
   },
@@ -2869,10 +3192,37 @@ const Forms = {
     forceCloseModal(); toast(fromDemo ? 'Exemples supprimés. GreenFlow est en mode réel.' : 'GreenFlow est lancé ! Configurez vos coordonnées et l\'IA.');
     go('#/admin/settings');
   },
-  wa(f) {
-    const p = Store.product(f.dataset.id);
-    const ok = validate(f, { qty: [V.int(1, Math.max(1, p.quantity))], message: [V.len(0, 400)] });
-    ok.then(v => { if (!v) return; const { pr, text } = waFormData(f); if (isExamplePhone(pr.whatsapp)) toast("Annonce d'exemple : le numéro n'appartient à personne.", 'warn'); window.open(waLink(pr.whatsapp, text), '_blank', 'noopener'); closeModal(); });
+  async delivery(f) {
+    const u = Auth.current(); if (!u) return go('#/login');
+    const p = Store.product(f.dataset.id); if (!p) return;
+    if (!await validate(f, { qty: [V.int(1, Math.max(1, p.quantity))], address: [V.req('Indiquez où livrer.'), V.len(5, 200)], phone: [V.req('Entrez votre téléphone.'), V.phone], note: [V.len(0, 400)] })) return;
+    const el = f.elements;
+    const res = Orders.direct(u, p.id, Number(el.qty.value), { delivery: 'delivery', address: el.address.value.trim(), transport: el.transport.value, date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value });
+    if (res.error) return toast(res.error, 'error');
+    closeModal(true); toast('Demande de livraison envoyée au producteur !'); go('#/dashboard/orders');
+  },
+  async review(f) {
+    const u = Auth.current(); if (!u) return go('#/login'); const p = Store.product(f.dataset.id); if (!p) return;
+    const rating = f.elements.rating ? Number((f.querySelector('input[name=rating]:checked') || {}).value || 0) : 0;
+    if (!await validate(f, { text: [v => !v && !rating ? 'Écrivez un commentaire ou choisissez une note.' : null, V.len(0, 600)] })) return;
+    if (rating && productReviews(p.id).some(r => r.userId === u.id && r.rating)) return toast('Vous avez déjà noté ce produit : supprimez votre ancien avis pour le modifier.', 'warn');
+    Store.data.reviews.push({ id: Store.newId('rv'), productId: p.id, userId: u.id, userName: Auth.displayName(u), rating: u.id === p.producerId ? 0 : rating, text: f.elements.text.value.trim(), at: Date.now() });
+    if (u.id !== p.producerId) notify(p.producerId, 'Nouvel avis', `${u.name} a ${rating ? `noté ${rating}/5 ` : 'commenté '}« ${p.name} ».`, '', 'fa-comment');
+    Store.save(); toast('Merci pour votre avis !'); openProductModal(p.id, false); requestAnimationFrame(() => { const r = $('#reviews'); if (r) r.scrollIntoView({ block: 'start' }); });
+  },
+  async 'pay-ref'(f) {
+    const u = Auth.current(); const o = Store.order(f.dataset.id); if (!u || !o || o.buyerId !== u.id) return;
+    if (!await validate(f, { ref: [V.req('Entrez la référence reçue par SMS.'), V.len(4, 40)] })) return;
+    o.payment = { ...o.payment, status: 'declared', ref: f.elements.ref.value.trim(), declaredAt: Date.now() };
+    notify(o.producerId, 'Paiement déclaré', `${o.buyerName} indique avoir payé ${fcfa(o.total)} par ${(payOf(o.payment.method) || {}).name} (réf. ${o.payment.ref}). Vérifiez et confirmez.`, '#/dashboard/orders', 'fa-mobile-screen');
+    Store.save(); toast('Merci ! Le producteur va confirmer la réception.'); render();
+  },
+  async 'sub-request'(f) {
+    const u = Auth.current(); if (!u) return; const id = f.dataset.plan; const p = PLANS[id];
+    const method = f.elements.method ? f.elements.method.value : ''; const ref = f.elements.ref ? f.elements.ref.value.trim() : '';
+    u.subRequest = { plan: id, at: Date.now(), method, ref };
+    notifyAdmins("Demande d'abonnement", `${Auth.displayName(u)} (${u.email}) demande ${p.name}${ref ? ` — payé par ${payOf(method).name}, réf. ${ref}` : ''}.`, '#/admin/subscriptions', 'fa-bolt');
+    Store.save(); closeModal(true); toast(ref ? 'Demande envoyée avec votre référence de paiement.' : 'Demande envoyée. Nous vous contactons pour le paiement.'); render();
   },
   async report(f) {
     if (!await validate(f, { reason: [V.req('Choisissez un motif.')], details: [V.req('Décrivez le problème.'), V.len(10, 500)] })) return;
@@ -2889,11 +3239,11 @@ const Forms = {
     Store.save(); f.reset(); toast('Message envoyé. Merci !');
   },
   async checkout(f) {
-    const u = Auth.current(); if (!u || u.role !== 'buyer') return toast('Connectez-vous avec un compte acheteur pour commander.', 'error');
+    const u = Auth.current(); if (!u || u.role === 'admin') return toast('Connectez-vous avec un compte acheteur ou producteur pour commander.', 'error');
     const rules = { phone: [V.req('Entrez un numéro de téléphone.'), V.phone], note: [V.len(0, 300)] };
-    if (f.elements.delivery.value === 'delivery') rules.address = [V.req("Entrez l'adresse de livraison."), V.len(5, 160)];
+    if (f.elements.delivery.value === 'delivery') rules.address = [V.req('Indiquez où livrer.'), V.len(5, 200)];
     if (!await validate(f, rules)) return;
-    const res = Orders.checkout(u, { delivery: f.elements.delivery.value, address: f.elements.delivery.value === 'delivery' ? f.elements.address.value.trim() : '', phone: normPhone(f.elements.phone.value), note: f.elements.note.value.trim() });
+    const res = Orders.checkout(u, { delivery: f.elements.delivery.value, address: f.elements.delivery.value === 'delivery' ? f.elements.address.value.trim() : '', phone: normPhone(f.elements.phone.value), note: f.elements.note.value.trim(), transport: f.elements.delivery.value === 'delivery' ? f.elements.transport.value : '', payMethod: f.elements.payMethod.value });
     if (res.error) { toast(res.error, 'error'); render(); return; }
     toast(res.orders.length > 1 ? `${res.orders.length} commandes envoyées aux producteurs !` : 'Commande envoyée au producteur !');
     go('#/dashboard/orders');
@@ -2902,10 +3252,10 @@ const Forms = {
   'admin-user-search'(f) { UI.adminUserQ = f.elements.q.value.trim(); render(); },
   async product(f) {
     const u = Auth.current(); if (!u || u.role !== 'producer') return toast('Seuls les producteurs peuvent gérer des produits.', 'error');
-    if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], location: [V.req('Entrez la localisation.'), V.len(2, 60)], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
+    if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], harvestedAt: [V.req('Indiquez la date de récolte.'), v => new Date(v + 'T12:00').getTime() > Date.now() + DAY ? 'La date ne peut pas être dans le futur.' : null], location: [V.req('Entrez la localisation.'), V.len(2, 60)], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
     const el = f.elements; const images = (UI.formImages || []).slice(0, CONFIG.maxProductImages);
     if (!images.length) toast('Astuce : une annonce avec photo inspire beaucoup plus confiance.', 'info');
-    const data = { name: el.name.value.trim(), category: el.category.value, unit: el.unit.value, price: Number(el.price.value), quantity: Number(el.quantity.value), location: el.location.value.trim(), description: el.description.value.trim(), images, image: images[0] || '' };
+    const data = { name: el.name.value.trim(), category: el.category.value, unit: el.unit.value, price: Number(el.price.value), quantity: Number(el.quantity.value), location: el.location.value.trim(), description: el.description.value.trim(), images, image: images[0] || '', harvestedAt: Math.min(Date.now(), new Date(el.harvestedAt.value + 'T08:00').getTime()), storage: el.storage.value, quality: UI.formQuality || null };
     const id = f.dataset.id;
     if (id) {
       const p = Store.product(id); if (!p || p.producerId !== u.id) return toast('Produit introuvable.', 'error');
@@ -2914,18 +3264,20 @@ const Forms = {
     } else {
       const limit = listingLimit(u); const activeN = Store.data.products.filter(p => p.producerId === u.id && p.status === 'active').length;
       if (activeN >= limit) return toast(`Votre formule permet ${limit} annonces actives. Masquez un produit ou changez de formule.`, 'warn');
-      Store.data.products.push({ id: Store.newId('p'), producerId: u.id, ...data, views: 0, sold: 0, status: 'active', createdAt: Date.now(), updatedAt: Date.now() });
+      const np = { id: Store.newId('p'), producerId: u.id, ...data, likes: [], views: 0, sold: 0, status: 'active', createdAt: Date.now(), updatedAt: Date.now() };
+      Store.data.products.push(np);
+      Store.data.users.filter(x => (x.following || []).includes(u.id)).forEach(x => notify(x.id, `Nouveau chez ${Auth.displayName(u)}`, `${np.name} — ${fcfa(np.price)} / ${np.unit}.`, '#/market?p=' + np.id, 'fa-seedling'));
       Store.save(); UI.formKey = null; toast('Produit publié sur la marketplace !'); go('#/dashboard/products');
     }
   },
   async profile(f) {
     const u = Auth.current(); if (!u) return; const isProd = u.role === 'producer';
     const rules = { name: [V.req(), V.len(2, 60)], email: [V.req(), V.email, V.emailFree(u.id)], whatsapp: [isProd ? V.phone : V.phoneOpt], location: [V.req(), V.len(2, 60)] };
-    if (isProd) { rules.farmName = [V.req(), V.len(2, 60)]; rules.bio = [V.len(0, 600)]; }
+    if (isProd) { rules.farmName = [V.req(), V.len(2, 60)]; rules.bio = [V.len(0, 600)]; rules.momo = [V.phoneOpt]; rules.om = [V.phoneOpt]; }
     if (!await validate(f, rules)) return;
     const el = f.elements;
     u.name = el.name.value.trim(); u.email = el.email.value.trim().toLowerCase(); u.whatsapp = normPhone(el.whatsapp.value) || ''; u.phone = u.whatsapp; u.location = el.location.value.trim();
-    if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['completed', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
+    if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); u.momo = normPhone(el.momo.value) || ''; u.om = normPhone(el.om.value) || ''; if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['completed', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
     Store.save(); toast('Profil enregistré.'); render();
   },
   async password(f) {
@@ -2943,12 +3295,13 @@ const Forms = {
   },
   async 'admin-settings'(f) {
     const socials = ['facebook', 'instagram', 'linkedin', 'tiktok'];
-    const rules = { phone: [V.phoneOpt], whatsapp: [V.phoneOpt], email: [V.email], address: [V.len(0, 120)], hours: [V.len(0, 60)] };
+    const rules = { phone: [V.phoneOpt], whatsapp: [V.phoneOpt], payMomo: [V.phoneOpt], payOm: [V.phoneOpt], email: [V.email], address: [V.len(0, 120)], hours: [V.len(0, 60)] };
     socials.forEach(k => { rules[k] = [V.url]; });
     if (!await validate(f, rules)) return;
     const el = f.elements; const s = Store.data.settings;
     s.contact = { address: el.address.value.trim(), phone: normPhone(el.phone.value) || '', whatsapp: normPhone(el.whatsapp.value) || '', email: el.email.value.trim(), hours: el.hours.value.trim() };
     socials.forEach(k => { s.social[k] = safeUrl(el[k].value.trim()); });
+    s.payment = { momo: normPhone(el.payMomo.value) || '', om: normPhone(el.payOm.value) || '', name: el.payName.value.trim() };
     s.producerPlanEnabled = el.producerPlanEnabled.checked;
     Store.save(); toast('Paramètres enregistrés.'); render();
   },
@@ -2982,11 +3335,12 @@ const debouncedMarket = debounce(() => refreshMarket(), 220);
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.market) { UI.market[t.dataset.market] = t.value; UI.market.page = 1; if (t.dataset.market === 'q' || t.dataset.market === 'maxPrice') debouncedMarket(); else refreshMarket(); return; }
-  if (t.closest('form[data-form="wa"]')) return updateWaPreview();
+  if (t.id === 'dl-qty') { const p = Store.product(t.form.dataset.id); const tt = $('#dl-total'); if (p && tt) tt.textContent = fcfa(p.price * clampInt(t.value, 1, Math.max(1, p.quantity))); return; }
   if (t.id === 'ai-input') { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'video-picker') { UI.pickTarget = null; if (t.files && t.files[0]) handleVideo(t.files[0]); return; }
   if (t.id === 'file-picker') { const target = UI.pickTarget; UI.pickTarget = null; if (t.files && t.files.length) handleFiles(t.files, target); return; }
   if (t.dataset.market) return;
   if (t.dataset.cartQty) { Cart.setQty(t.dataset.cartQty, t.value); render(); return; }
@@ -3015,7 +3369,7 @@ document.addEventListener('keydown', e => {
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   }
 });
-window.addEventListener('hashchange', () => { if (parseHash().name !== 'dashboard' || parseHash().param !== 'product-form') UI.formKey = null; render(); });
+window.addEventListener('hashchange', () => { if (parseHash().name !== 'dashboard' || parseHash().param !== 'product-form') { UI.formKey = null; UI.formVideoFrames = null; } render(); });
 window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.key === CONFIG.sessionKey) && !UI.aiBusy) { Store.load(); render(); } });
 
 /* ---- démarrage ---- */
