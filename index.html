@@ -765,6 +765,40 @@ pre.code{max-width:100%;white-space:pre}
 /* =========================================================================
    1. CONFIGURATION & CONSTANTES
    ========================================================================= */
+/* Stockage tolérant : si le navigateur bloque localStorage/sessionStorage (aperçu intégré, mode privé strict),
+   on garde les données en mémoire pour que la connexion et la navigation fonctionnent quand même. */
+function mkSafeStorage(kind) {
+  const mem = {}; let real = null;
+  try { real = window[kind]; real.setItem('__gf_t', '1'); real.removeItem('__gf_t'); } catch (e) { real = null; }
+  return {
+    persistent: !!real,
+    getItem(k) { if (real) { try { return real.getItem(k); } catch (e) { /* bascule mémoire */ } } return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem(k, v) { mem[k] = String(v); if (real) { try { real.setItem(k, v); } catch (e) { if (e && /quota/i.test(e.name + e.message)) throw e; } } },
+    removeItem(k) { delete mem[k]; if (real) { try { real.removeItem(k); } catch (e) { /* ignore */ } } }
+  };
+}
+const LS = mkSafeStorage('localStorage'), SS = mkSafeStorage('sessionStorage');
+/* SHA-256 en JavaScript pur : le même résultat partout (https, http local, fichier, vieux téléphones). */
+function sha256hex(str) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes = unescape(encodeURIComponent(str)); const l = bytes.length;
+  const words = []; for (let i = 0; i < l; i++) words[i >> 2] |= bytes.charCodeAt(i) << (24 - (i % 4) * 8);
+  words[l >> 2] |= 0x80 << (24 - (l % 4) * 8); const n = (((l + 8) >> 6) + 1) * 16;
+  for (let i = (l >> 2) + 1; i < n; i++) words[i] = words[i] || 0; words[n - 1] = l * 8;
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]; const W = new Array(64);
+  const r = (x, c) => (x >>> c) | (x << (32 - c));
+  for (let j = 0; j < n; j += 16) {
+    for (let t = 0; t < 64; t++) W[t] = t < 16 ? words[j + t] | 0 : (r(W[t-2],17) ^ r(W[t-2],19) ^ (W[t-2] >>> 10)) + W[t-7] + (r(W[t-15],7) ^ r(W[t-15],18) ^ (W[t-15] >>> 3)) + W[t-16] | 0;
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) {
+      const t1 = h + (r(e,6) ^ r(e,11) ^ r(e,25)) + ((e & f) ^ (~e & g)) + K[t] + W[t] | 0;
+      const t2 = (r(a,2) ^ r(a,13) ^ r(a,22)) + ((a & b) ^ (a & c) ^ (b & c)) | 0;
+      h = g; g = f; f = e; e = d + t1 | 0; d = c; c = b; b = a; a = t1 + t2 | 0;
+    }
+    H = H.map((x, i) => x + [a, b, c, d, e, f, g, h][i] | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
 const CONFIG = {
   storageKey: 'greenflow_v3_data',
   sessionKey: 'greenflow_v3_session',
@@ -906,12 +940,12 @@ function safeUrl(u) { if (!u) return ''; try { const x = new URL(u); return (x.p
 function initials(name) { return String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?'; }
 /* Hachage local (SHA-256 si disponible). Une authentification réellement sécurisée se fait côté serveur. */
 function legacyHash(pw) { let h = 5381; for (let i = 0; i < pw.length; i++) h = ((h << 5) + h + pw.charCodeAt(i)) >>> 0; return 'l$' + h.toString(16); }
-async function hashPw(pw, salt) {
-  if (window.crypto && crypto.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw));
-    return 's$' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-  return legacyHash(salt + ':' + pw);
+async function hashPw(pw, salt) { return 's$' + sha256hex(salt + ':' + pw); }
+/* Vérifie un mot de passe, y compris les anciens formats, et tolère les espaces ajoutés par les claviers mobiles. */
+async function checkPw(u, pw) {
+  const tries = [pw]; if (pw.trim() !== pw) tries.push(pw.trim());
+  for (const t of tries) { if (u.password === await hashPw(t, u.salt || '') || u.password === legacyHash((u.salt || '') + ':' + t)) return true; }
+  return false;
 }
 function newSalt() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
 function isEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s).trim()); }
@@ -956,7 +990,7 @@ function toast(msg, type = 'success') {
 /* =========================================================================
    3. IMAGES — compression (canvas) + stockage IndexedDB
    Les photos importées sont réduites (1400 px, JPEG) puis stockées dans IndexedDB,
-   qui offre bien plus d'espace que localStorage. Elles sont référencées par « idb:<clé> ».
+   qui offre bien plus d'espace que LS. Elles sont référencées par « idb:<clé> ».
    ========================================================================= */
 const ImageStore = {
   db: null, urls: new Map(), ok: true,
@@ -1127,9 +1161,9 @@ async function exampleData() {
 const Store = {
   data: null, storageOK: true, recovered: false,
   load() {
-    try { localStorage.setItem('__gf__', '1'); localStorage.removeItem('__gf__'); } catch (e) { this.storageOK = false; }
+    this.storageOK = LS.persistent;
     let raw = null;
-    try { raw = this.storageOK ? localStorage.getItem(CONFIG.storageKey) : null; } catch (e) { raw = null; }
+    try { raw = LS.getItem(CONFIG.storageKey); } catch (e) { raw = null; }
     if (!raw) { this.data = baseData(); return; }
     try {
       const parsed = JSON.parse(raw);
@@ -1162,8 +1196,7 @@ const Store = {
     d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' }; });
   },
   save() {
-    if (!this.storageOK) return;
-    try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.data)); }
+    try { LS.setItem(CONFIG.storageKey, JSON.stringify(this.data)); }
     catch (e) { toast("Enregistrement impossible : l'espace de stockage du navigateur est plein ou bloqué.", 'error'); }
   },
   allIds() {
@@ -1204,18 +1237,21 @@ const Store = {
    ========================================================================= */
 const Auth = {
   current() {
-    let s = null; try { s = JSON.parse(localStorage.getItem(CONFIG.sessionKey) || 'null'); } catch (e) { s = null; }
+    let s = null; try { s = JSON.parse(LS.getItem(CONFIG.sessionKey) || 'null'); } catch (e) { s = null; }
     if (!s || !s.userId) return null;
     const u = Store.user(s.userId); return u && u.status === 'active' ? u : null;
   },
   async login(email, password) {
-    const u = Store.data.users.find(x => x.email.toLowerCase() === email.trim().toLowerCase());
-    if (!u || u.password !== await hashPw(password, u.salt || '')) return { error: 'Email ou mot de passe incorrect.' };
+    const em = String(email || '').trim().toLowerCase();
+    const u = Store.data.users.find(x => String(x.email || '').trim().toLowerCase() === em);
+    if (!u) return { error: Store.data.users.length ? "Aucun compte n'utilise cet email. Vérifiez l'orthographe ou créez un compte." : "Aucun compte n'existe encore sur cet appareil. Créez un compte.", field: 'email' };
+    if (!await checkPw(u, String(password || ''))) return { error: 'Mot de passe incorrect. Vérifiez les majuscules, ou demandez à l\'administrateur de le réinitialiser.', field: 'password' };
+    if (u.password.indexOf('s$') !== 0 || u.password !== await hashPw(password, u.salt || '')) { u.salt = newSalt(); u.password = await hashPw(String(password).trim() === password ? password : password.trim(), u.salt); Store.save(); }
     if (u.status !== 'active') return { error: 'Ce compte a été suspendu par un administrateur.' };
     this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
   },
-  setSession(userId) { try { localStorage.setItem(CONFIG.sessionKey, JSON.stringify({ userId, at: Date.now() })); } catch (e) { /* bloqué */ } },
-  logout() { try { localStorage.removeItem(CONFIG.sessionKey); } catch (e) { /* ignore */ } },
+  setSession(userId) { try { LS.setItem(CONFIG.sessionKey, JSON.stringify({ userId, at: Date.now() })); } catch (e) { /* bloqué */ } },
+  logout() { try { LS.removeItem(CONFIG.sessionKey); } catch (e) { /* ignore */ } },
   displayName(u) { return u ? (u.role === 'producer' && u.farmName ? u.farmName : u.name) : ''; },
   async createUser({ role, name, email, password, whatsapp, location, farmName }) {
     const salt = newSalt();
@@ -1363,11 +1399,11 @@ function render() {
   closeModal(true); $('#topnav').classList.remove('open');
   if ((r.name === 'login' || r.name === 'register') && user) { location.replace(user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview'); return; }
   if (r.name === 'dashboard') {
-    if (!user) { sessionStorage.setItem('gf_after_login', location.hash); toast('Connectez-vous pour accéder à votre tableau de bord.', 'info'); location.replace('#/login'); return; }
+    if (!user) { SS.setItem('gf_after_login', location.hash); toast('Connectez-vous pour accéder à votre tableau de bord.', 'info'); location.replace('#/login'); return; }
     if (user.role === 'admin') { location.replace('#/admin/overview'); return; }
   }
   if (r.name === 'admin') {
-    if (!user) { sessionStorage.setItem('gf_after_login', location.hash); toast('Connexion administrateur requise.', 'info'); location.replace('#/login'); return; }
+    if (!user) { SS.setItem('gf_after_login', location.hash); toast('Connexion administrateur requise.', 'info'); location.replace('#/login'); return; }
     if (user.role !== 'admin') { toast('Accès refusé : réservé aux administrateurs.', 'error'); location.replace('#/dashboard/overview'); return; }
   }
   const view = ROUTES[r.name] || viewNotFound;
@@ -1767,7 +1803,7 @@ function reviewsHtml(p, user) {
 function openDeliveryModal(id, qty = 1) {
   const p = Store.product(id); if (!p) return toast('Produit introuvable.', 'error');
   const user = Auth.current();
-  if (!user) { sessionStorage.setItem('gf_after_login', '#/market?p=' + id); toast('Connectez-vous pour demander une livraison.', 'info'); return go('#/login'); }
+  if (!user) { SS.setItem('gf_after_login', '#/market?p=' + id); toast('Connectez-vous pour demander une livraison.', 'info'); return go('#/login'); }
   if (user.id === p.producerId) return toast("C'est votre propre produit.", 'info');
   if (user.role === 'admin') return toast('Utilisez un compte acheteur ou producteur pour commander.', 'info');
   const pr = Store.user(p.producerId); qty = clampInt(qty, 1, Math.max(1, p.quantity));
@@ -1817,7 +1853,7 @@ function openAdminSetup(fromDemo) {
   <form class="modal-body" data-form="admin-setup" data-from-demo="${fromDemo ? 1 : ''}" ${fromDemo ? '' : 'data-locked'} novalidate>
     ${fromDemo ? '<div class="notice mb-2"><i class="fa-solid fa-triangle-exclamation"></i><p>Toutes les données d\'exemple (comptes, produits, commandes) seront supprimées. Les vrais comptes et annonces créés sont conservés. Créez votre compte administrateur réel :</p></div>' : '<p class="muted small">Ce compte gère les utilisateurs, la modération et les réglages (dont l\'IA).</p>'}
     <div class="field"><label for="as-name">Nom complet <span class="req">*</span></label><input id="as-name" name="name" maxlength="60" autocomplete="name"></div>
-    <div class="field"><label for="as-email">Email <span class="req">*</span></label><input id="as-email" name="email" type="email" autocomplete="email"></div>
+    <div class="field"><label for="as-email">Email <span class="req">*</span></label><input id="as-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     ${pwField('as-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
     ${pwField('as-pw2', 'password2', 'Confirmer le mot de passe', 'new-password')}
     <button class="btn btn-primary btn-block btn-lg" type="submit">${fromDemo ? 'Supprimer les exemples et continuer' : 'Créer et lancer GreenFlow'}</button>
@@ -1930,8 +1966,9 @@ function viewLogin() {
   return `<div class="auth-wrap">${authSide('Bon retour !', 'Connectez-vous pour gérer vos commandes, vos produits et vos favoris.')}
   <div class="auth-main"><div class="auth-card"><h1>Connexion</h1><p class="muted">Accédez à votre compte GreenFlow.</p>
     <form data-form="login" novalidate>
-      <div class="field"><label for="l-email">Email <span class="req">*</span></label><input id="l-email" name="email" type="email" autocomplete="username" placeholder="vous@exemple.com"></div>
+      <div class="field"><label for="l-email">Email <span class="req">*</span></label><input id="l-email" name="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="vous@exemple.com"></div>
       ${pwField('l-pw', 'password', 'Mot de passe', 'current-password')}
+      <p class="small" style="margin:-.3rem 0 .8rem;text-align:right"><a href="#" data-action="forgot-pw">Mot de passe oublié ?</a></p>
       <button class="btn btn-primary btn-block btn-lg" type="submit">Se connecter</button>
     </form>
     <p class="center mt-2 small">Pas encore de compte ? <a href="#/register">Créer un compte</a></p>
@@ -1950,7 +1987,7 @@ function viewRegister(r) {
       </div></fieldset>
       <div class="field"><label for="r-name">Nom complet <span class="req">*</span></label><input id="r-name" name="name" autocomplete="name" maxlength="60"></div>
       <div class="field producer-only ${role === 'producer' ? '' : 'hidden'}"><label for="r-farm">Nom de la ferme / entreprise <span class="req">*</span></label><input id="r-farm" name="farmName" maxlength="60" placeholder="ex. Ferme de la Vallée"></div>
-      <div class="field"><label for="r-email">Email <span class="req">*</span></label><input id="r-email" name="email" type="email" autocomplete="email"></div>
+      <div class="field"><label for="r-email">Email <span class="req">*</span></label><input id="r-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
       <div class="form-grid">
         <div class="field"><label for="r-phone">Numéro de téléphone <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Facultatif pour les acheteurs.</p></div>
         <div class="field"><label for="r-loc">Localisation <span class="req">*</span></label><select id="r-loc" name="location"><option value="">Choisir…</option>${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
@@ -2225,7 +2262,7 @@ function profileView(user) {
     <form data-form="profile" novalidate><div class="form-grid">
       <div class="field"><label for="pp-name">Nom complet <span class="req">*</span></label><input id="pp-name" name="name" maxlength="60" value="${esc(user.name)}"></div>
       ${isProd ? `<div class="field"><label for="pp-farm">Nom de la ferme <span class="req">*</span></label><input id="pp-farm" name="farmName" maxlength="60" value="${esc(user.farmName || '')}"></div>` : ''}
-      <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" value="${esc(user.email)}"></div>
+      <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" autocapitalize="none" spellcheck="false" value="${esc(user.email)}"></div>
       <div class="field"><label for="pp-wa">Téléphone ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
       <div class="field"><label for="pp-loc">Localisation <span class="req">*</span></label><input id="pp-loc" name="location" list="city-list2" maxlength="60" value="${esc(user.location || '')}"><datalist id="city-list2">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
       ${isProd ? `<div class="field"><label for="pp-momo">Numéro MTN MoMo (pour être payé)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
@@ -2301,7 +2338,7 @@ function viewAdmin(r, user) {
       <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Formule</th><th>Ville</th><th>Inscrit le</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
       ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${esc(u.location || '—')}</td><td class="small">${fmtDate(u.createdAt)}</td>
         <td>${u.status === 'active' ? '<span class="badge green">Actif</span>' : '<span class="badge red">Suspendu</span>'}</td>
-        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
+        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">Nouveau mot de passe</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
   }
   if (tab === 'products') {
     c = dashTitle('Modération des produits', `${plural(d.products.length, 'produit', 'produits')} · ${d.products.filter(p => p.status !== 'active').length} masqué(s)`) + (d.products.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Producteur</th><th>Prix</th><th>Stock</th><th>Signal.</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
@@ -2371,8 +2408,8 @@ function viewAdmin(r, user) {
 const AI_SUGGESTIONS = ['Je cherche des tomates fraîches', "J'ai un budget de 10 000 FCFA", 'Quelles catégories existent ?', 'Comment passer une commande ?', 'Conseils pour vendre plus', 'Comment conserver le plantain ?'];
 const AI_WELCOME_TITLE = 'Nouvelle conversation';
 function aiSettings() { return Store.data.settings; }
-function aiKeyGet() { try { return localStorage.getItem(CONFIG.aiKeyStorage) || ''; } catch (e) { return ''; } }
-function aiKeySet(k) { try { if (k) localStorage.setItem(CONFIG.aiKeyStorage, k); else localStorage.removeItem(CONFIG.aiKeyStorage); } catch (e) { /* ignore */ } }
+function aiKeyGet() { try { return LS.getItem(CONFIG.aiKeyStorage) || ''; } catch (e) { return ''; } }
+function aiKeySet(k) { try { if (k) LS.setItem(CONFIG.aiKeyStorage, k); else LS.removeItem(CONFIG.aiKeyStorage); } catch (e) { /* ignore */ } }
 function aiMode() {
   const s = aiSettings();
   if (s.aiMode === 'direct' && aiKeyGet()) return 'direct';
@@ -2901,11 +2938,11 @@ const V = {
   phone: v => normPhone(v) ? null : 'Numéro camerounais invalide (ex. 6XX XXX XXX).',
   phoneOpt: v => !v || normPhone(v) ? null : 'Numéro camerounais invalide (ex. 6XX XXX XXX).',
   url: v => !v || safeUrl(v) ? null : 'Lien invalide (http:// ou https://).',
-  emailFree: selfId => v => Store.data.users.some(u => u.email.toLowerCase() === v.toLowerCase() && u.id !== selfId) ? 'Un compte existe déjà avec cet email.' : null,
+  emailFree: selfId => v => Store.data.users.some(u => u.email.trim().toLowerCase() === v.trim().toLowerCase() && u.id !== selfId) ? 'Un compte existe déjà avec cet email.' : null,
   same: other => (v, f) => v === f.elements[other].value ? null : 'Les mots de passe ne correspondent pas.'
 };
 function forceCloseModal() { $('#modal-root').innerHTML = ''; document.body.style.overflow = ''; }
-function saveUI() { try { localStorage.setItem(CONFIG.uiKey, JSON.stringify({ demoBarClosed: !!UI.demoBarClosed })); } catch (e) { /* ignore */ } }
+function saveUI() { try { LS.setItem(CONFIG.uiKey, JSON.stringify({ demoBarClosed: !!UI.demoBarClosed })); } catch (e) { /* ignore */ } }
 function removeImages(refs) { (refs || []).forEach(r => { if (String(r).startsWith('idb:')) ImageStore.remove(r); }); }
 function deleteProductData(ids) {
   const d = Store.data; const set = new Set(ids);
@@ -2915,7 +2952,7 @@ function deleteProductData(ids) {
   Object.keys(d.favorites).forEach(k => { d.favorites[k] = (d.favorites[k] || []).filter(id => !set.has(id)); });
 }
 function afterLogin(user) {
-  const next = sessionStorage.getItem('gf_after_login'); sessionStorage.removeItem('gf_after_login');
+  const next = SS.getItem('gf_after_login'); SS.removeItem('gf_after_login');
   toast(`Bienvenue, ${user.name.split(' ')[0]} !`); UI.aiConv = null;
   go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : (user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview'));
 }
@@ -2961,6 +2998,23 @@ const Actions = {
   'open-notif': el => { const n = Store.data.notifications.find(x => x.id === el.dataset.id); if (!n) return; n.read = true; Store.save(); if (n.link) go(n.link); else renderChrome(); },
   logout: () => { Auth.logout(); UI.aiConv = null; UI.aiAttach = null; toast('Vous êtes déconnecté.'); go('#/'); },
   'demo-login': async el => { const res = await Auth.login(el.dataset.email, el.dataset.pw); if (res.error) return toast(res.error, 'error'); afterLogin(res.user); },
+  'forgot-pw': () => {
+    const c = Store.data.settings.contact; const ph = normPhone(c.phone || c.whatsapp);
+    openModal(`${modalHead('Mot de passe oublié')}<div class="modal-body"><p>Vos données GreenFlow sont enregistrées sur cet appareil : aucun email de récupération ne peut être envoyé.</p>
+      <p><b>Solution :</b> contactez l'administrateur de GreenFlow. Dans <i>Administration → Utilisateurs</i>, il touche « Nouveau mot de passe » et vous donne un mot de passe provisoire, à changer ensuite dans votre profil.</p>
+      ${ph ? `<p class="mb-0">Administrateur : ${phoneHtml(ph)}</p>` : ''}${c.email ? `<p class="mb-0 mt-1">Email : <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>` : ''}</div>
+      <div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Compris</button></div>`, { label: 'Mot de passe oublié' });
+  },
+  'admin-reset-pw': async el => {
+    const me = Auth.current(); const u = Store.user(el.dataset.id); if (!me || me.role !== 'admin' || !u || u.role === 'admin') return;
+    const tmp = 'gf-' + Math.random().toString(36).slice(2, 8);
+    u.salt = newSalt(); u.password = await hashPw(tmp, u.salt); Store.save();
+    notify(u.id, 'Mot de passe réinitialisé', "L'administrateur vous a donné un mot de passe provisoire. Changez-le dans votre profil.", '#/dashboard/profile', 'fa-key');
+    openModal(`${modalHead('Nouveau mot de passe')}<div class="modal-body"><p>Mot de passe provisoire de <b>${esc(Auth.displayName(u))}</b> (${esc(u.email)}) :</p>
+      <p class="phone-chip" style="font-size:1.2rem;font-family:monospace">${tmp} <button class="btn btn-outline btn-xs" data-action="copy-text" data-text="${tmp}">Copier</button></p>
+      <p class="small muted mb-0">Transmettez-le à la personne : il n'est affiché qu'une fois. Elle pourra le changer dans son profil.</p></div>
+      <div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Terminé</button></div>`, { label: 'Nouveau mot de passe' });
+  },
   'toggle-pw': el => { const i = document.getElementById(el.dataset.target); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.innerHTML = `<i class="fa-regular fa-eye${show ? '-slash' : ''}"></i>`; el.setAttribute('aria-label', show ? 'Masquer' : 'Afficher'); },
   'become-producer': () => { const u = Auth.current(); if (!u) go('#/register?role=producer'); else if (u.role === 'producer') go('#/dashboard/product-form'); else if (u.role === 'buyer') { toast('Remplissez le formulaire « Devenir producteur ».', 'info'); go('#/dashboard/profile'); } else toast('Un administrateur ne peut pas devenir producteur.', 'warn'); },
   'close-modal': () => closeModal(),
@@ -2993,7 +3047,7 @@ const Actions = {
     catch (e) { if (e && e.name === 'AbortError') return; toast('Partage impossible : copiez le lien depuis la barre d\'adresse.', 'warn'); }
   },
   'delivery-request': el => { const q = el.dataset.qtyFrom ? document.getElementById(el.dataset.qtyFrom) : null; openDeliveryModal(el.dataset.id, q ? q.value : 1); },
-  'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast('Numéro copié : ' + el.dataset.text); } catch (e) { toast(el.dataset.text, 'info'); } },
+  'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copié : ' + el.dataset.text); } catch (e) { toast(el.dataset.text, 'info'); } },
   'toggle-like': el => {
     const u = Auth.current(); const p = Store.product(el.dataset.id); if (!p) return;
     if (!u) { toast("Connectez-vous pour aimer un produit.", 'info'); return go('#/login'); }
@@ -3036,7 +3090,7 @@ const Actions = {
   'cart-remove': el => { Cart.remove(el.dataset.id); toast('Article retiré.'); render(); },
   'cart-clear': () => confirmModal({ title: 'Vider le panier ?', text: 'Tous les articles seront retirés.', confirm: 'Vider', danger: true, onConfirm: () => { Cart.clear(); render(); } }),
   'cart-clean': () => { Cart.items().forEach(l => { const p = Store.product(l.productId); if (p.status !== 'active' || p.quantity <= 0) Cart.remove(l.productId); }); render(); },
-  'login-for-checkout': () => { sessionStorage.setItem('gf_after_login', '#/cart'); go('#/login'); },
+  'login-for-checkout': () => { SS.setItem('gf_after_login', '#/cart'); go('#/login'); },
 
   // commandes
   'order-status': el => {
@@ -3138,7 +3192,7 @@ const Actions = {
     toast('Sauvegarde téléchargée (les photos importées restent dans ce navigateur).');
   },
   'wipe-all': () => confirmModal({ title: 'Tout effacer ?', text: 'Comptes, produits, photos, commandes, conversations et clé IA de ce navigateur seront supprimés définitivement. GreenFlow redémarrera comme au premier lancement.', confirm: 'Tout effacer', danger: true, onConfirm: async () => {
-    [CONFIG.storageKey, CONFIG.sessionKey, CONFIG.uiKey, CONFIG.aiKeyStorage].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
+    [CONFIG.storageKey, CONFIG.sessionKey, CONFIG.uiKey, CONFIG.aiKeyStorage].forEach(k => { try { LS.removeItem(k); } catch (e) { /* ignore */ } });
     await ImageStore.clear(); Store.data = baseData(); UI.aiConv = null; UI.demoBarClosed = false; resetMarket();
     location.hash = '#/'; render(); openOnboarding();
   } }),
@@ -3165,7 +3219,7 @@ const Forms = {
   async login(f) {
     if (!await validate(f, { email: [V.req('Entrez votre email.'), V.email], password: [V.req('Entrez votre mot de passe.')] })) return;
     const res = await Auth.login(f.elements.email.value, f.elements.password.value);
-    if (res.error) return setError(f.elements.password, res.error);
+    if (res.error) return setError(res.field === 'email' ? f.elements.email : f.elements.password, res.error);
     afterLogin(res.user);
   },
   async register(f) {
@@ -3178,7 +3232,7 @@ const Forms = {
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
     Store.save(); Auth.setSession(user.id); Cart.mergeGuest(user.id);
     toast('Compte créé — bienvenue sur GreenFlow !');
-    const next = sessionStorage.getItem('gf_after_login'); sessionStorage.removeItem('gf_after_login');
+    const next = SS.getItem('gf_after_login'); SS.removeItem('gf_after_login');
     go(next && !next.startsWith('#/admin') ? next : (role === 'producer' ? '#/dashboard/product-form' : '#/market'));
   },
   async 'admin-setup'(f) {
@@ -3375,7 +3429,7 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
 /* ---- démarrage ---- */
 (function boot() {
   Store.load();
-  try { UI.demoBarClosed = !!JSON.parse(localStorage.getItem(CONFIG.uiKey) || '{}').demoBarClosed; } catch (e) { /* ignore */ }
+  try { UI.demoBarClosed = !!JSON.parse(LS.getItem(CONFIG.uiKey) || '{}').demoBarClosed; } catch (e) { /* ignore */ }
   ImageStore.open().catch(() => { /* photos indisponibles : un message s'affiche à l'import */ });
   render();
   if (Store.data.mode === 'new') openOnboarding();
