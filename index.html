@@ -749,14 +749,15 @@ pre.code{max-width:100%;white-space:pre}
 .yn input:checked+span{border-color:var(--primary);background:var(--tint);color:var(--secondary)}
 .yn input:focus-visible+span{outline:3px solid var(--primary);outline-offset:2px}
 .gmail-btn{margin-left:4px}
+select.input-sm{width:auto;min-width:150px;padding:7px 30px 7px 10px;font-size:14px;border-radius:10px}
+.emoji-mosaic{width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:18px;background:linear-gradient(135deg,#ECFDF5,#A7F3D0)}
+.emoji-mosaic span{display:grid;place-items:center;font-size:clamp(34px,6vw,64px);background:rgba(255,255,255,.6);border-radius:18px;box-shadow:0 2px 8px rgba(4,120,87,.08)}
+.photo-mosaic{width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px}
+.photo-mosaic a,.photo-mosaic img,.photo-mosaic .img-fallback{display:block;width:100%;height:100%;object-fit:cover;font-size:60px}
 </style>
 </head>
 <body>
 <a class="skip-link" href="#app" onclick="document.getElementById('app').focus();return false;">Aller au contenu</a>
-<div class="demo-bar hidden" id="demo-bar" role="note">
-  <i class="fa-solid fa-flask"></i> <b>Mode exemples</b> — les produits et comptes affichés sont des exemples. Un administrateur peut les supprimer à tout moment.
-  <button type="button" data-action="close-demo-bar" aria-label="Masquer"><i class="fa-solid fa-xmark"></i></button>
-</div>
 <header class="topnav" id="topnav"></header>
 <main id="app" tabindex="-1"></main>
 <footer class="footer" id="footer"></footer>
@@ -830,16 +831,15 @@ const AI_MODELS = [
   { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5 (plus économique)' },
   { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5 (le plus rapide)' }
 ];
-const U = id => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=800&q=72`;
 const CATEGORIES = [
-  { id: 'fruits', name: 'Fruits', emoji: '🍌', photo: U('1571771894821-ce9b6c11b08e'), desc: 'Plantain, bananes, ananas, avocats…' },
-  { id: 'legumes', name: 'Légumes', emoji: '🍅', photo: U('1546094096-0df4bcaaa337'), desc: 'Tomates, piments, gombo, chou…' },
-  { id: 'cereales', name: 'Céréales', emoji: '🌽', photo: U('1551754655-cd27e38d2076'), desc: 'Maïs, riz, sorgho…' },
-  { id: 'tubercules', name: 'Tubercules', emoji: '🍠', photo: U('1518977676601-b53f82aba655'), desc: 'Manioc, igname, pomme de terre, macabo…' },
-  { id: 'elevage', name: 'Élevage', emoji: '🐐', photo: U('1524024973431-2ad916746881'), desc: 'Chèvres, moutons, porcs, bovins' },
-  { id: 'volaille', name: 'Volaille', emoji: '🐔', photo: U('1548550023-2bdb3c5beed7'), desc: 'Poulets, œufs, canards' },
-  { id: 'poisson', name: 'Poisson', emoji: '🐟', photo: U('1544943910-4c1dc44aab44'), desc: 'Poisson frais, fumé, fruits de mer' },
-  { id: 'transformes', name: 'Transformés', emoji: '🫙', photo: U('1474979266404-7eaacbcd87c5'), desc: 'Huile de palme, gari, miel, farines…' }
+  { id: 'fruits', name: 'Fruits', emoji: '🍌', photo: '', desc: 'Plantain, bananes, ananas, avocats…' },
+  { id: 'legumes', name: 'Légumes', emoji: '🍅', photo: '', desc: 'Tomates, piments, gombo, chou…' },
+  { id: 'cereales', name: 'Céréales', emoji: '🌽', photo: '', desc: 'Maïs, riz, sorgho…' },
+  { id: 'tubercules', name: 'Tubercules', emoji: '🍠', photo: '', desc: 'Manioc, igname, pomme de terre, macabo…' },
+  { id: 'elevage', name: 'Élevage', emoji: '🐐', photo: '', desc: 'Chèvres, moutons, porcs, bovins' },
+  { id: 'volaille', name: 'Volaille', emoji: '🐔', photo: '', desc: 'Poulets, œufs, canards' },
+  { id: 'poisson', name: 'Poisson', emoji: '🐟', photo: '', desc: 'Poisson frais, fumé, fruits de mer' },
+  { id: 'transformes', name: 'Transformés', emoji: '🫙', photo: '', desc: 'Huile de palme, gari, miel, farines…' }
 ];
 const UNITS = ['kg', 'sac', 'panier', 'cageot', 'régime', 'pièce', 'litre', 'plateau', 'douzaine', 'tête', 'seau', 'tas'];
 const CITIES = ['Douala – Akwa', 'Douala – Bonabéri', 'Douala – Bonamoussadi', 'Douala – Makepe', 'Douala – PK14', 'Douala – Logbaba', 'Douala – Japoma', 'Douala – Bépanda', 'Buea', 'Limbé', 'Édéa', 'Mbanga', 'Nkongsamba', 'Kribi', 'Yaoundé', 'Bafoussam', 'Dschang'];
@@ -921,6 +921,8 @@ function shopQ(u) { return u ? placeQ(u.shopAddress, u.shopLat, u.shopLng) : '';
 function gmailLink(email, subject = '') { return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}${subject ? '&su=' + encodeURIComponent(subject) : ''}`; }
 function emailHtml(email, subject = 'GreenFlow') { if (!email) return ''; return `<a href="mailto:${esc(email)}">${esc(email)}</a> <a class="btn btn-outline btn-xs gmail-btn" target="_blank" rel="noopener" href="${gmailLink(email, subject)}"><b style="color:#EA4335">M</b> Écrire avec Gmail</a>`; }
 /* ---- Boutique physique et livraison du vendeur ---- */
+function sellerModes(u) { return DELIVERY_MODES.filter(m => m.id !== 'libre' && (u && Array.isArray(u.transports) ? u.transports : []).includes(m.id)); }
+function sellerModesText(u) { const m = sellerModes(u); return m.length ? m.map(x => x.name.toLowerCase()).join(', ') : ''; }
 function shopInfoHtml(u, { map = false } = {}) {
   if (!u) return '';
   const parts = [];
@@ -929,7 +931,7 @@ function shopInfoHtml(u, { map = false } = {}) {
     parts.push(`<div class="shop-info"><span class="si-ic">🏪</span><div class="si-tx"><b>Boutique physique</b><br><span class="small">${esc(u.shopAddress || 'Adresse non précisée')}</span>${u.shopHours ? `<br><span class="xs muted">${esc(u.shopHours)}</span>` : ''}
       ${q ? `<div class="row mt-1" style="gap:6px"><a class="btn btn-primary btn-xs" target="_blank" rel="noopener" href="${gmapDir(q)}"><i class="fa-solid fa-route"></i>Itinéraire</a><a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="${gmapLink(q)}"><i class="fa-solid fa-map-location-dot"></i>Google Maps</a></div>` : ''}</div></div>${q && map ? gmapEmbed(q) : ''}`);
   } else if (u.hasShop === false) parts.push(`<div class="shop-info"><span class="si-ic">📦</span><div class="si-tx"><b>Pas de boutique physique</b><br><span class="small muted">Vente en ligne et par téléphone</span></div></div>`);
-  if (u.delivers === true) parts.push(`<div class="shop-info"><span class="si-ic">🚚</span><div class="si-tx"><b>Livraison : oui</b>${u.deliveryZones ? `<br><span class="small">${esc(u.deliveryZones)}</span>` : '<br><span class="small muted">Vous indiquez où livrer dans la commande</span>'}</div></div>`);
+  if (u.delivers === true) parts.push(`<div class="shop-info"><span class="si-ic">🚚</span><div class="si-tx"><b>Livraison : oui</b>${sellerModesText(u) ? `<br><span class="small">Par ${esc(sellerModesText(u))}</span>` : ''}${u.deliveryZones ? `<br><span class="small">${esc(u.deliveryZones)}</span>` : '<br><span class="small muted">Vous indiquez où livrer dans la commande</span>'}</div></div>`);
   else if (u.delivers === false) parts.push(`<div class="shop-info"><span class="si-ic">🙋</span><div class="si-tx"><b>Pas de livraison</b><br><span class="small muted">Retrait ${u.hasShop ? 'à la boutique' : 'sur place, lieu à convenir par téléphone'}</span></div></div>`);
   return parts.length ? `<div class="shop-box">${parts.join('')}</div>` : '';
 }
@@ -945,11 +947,12 @@ function shopFieldsHtml(u, p) {
     <div class="map-prev">${u.hasShop && shopQ(u) ? gmapEmbed(shopQ(u), 180) : ''}</div>
   </div>
   <div class="field full"><span class="label">Faites-vous la livraison ? <span class="req">*</span></span>${yn('delivers', u.delivers)}</div>
+  <div class="field full ${u.delivers === true ? '' : 'hidden'}" data-show-if="delivers"><span class="label">Vos moyens de livraison <span class="req">*</span></span><div class="transport-pick">${DELIVERY_MODES.filter(m => m.id !== 'libre').map(m => `<label><input type="checkbox" name="transports" value="${m.id}" ${(u.transports || []).includes(m.id) ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
   <div class="field full ${u.delivers === true ? '' : 'hidden'}" data-show-if="delivers"><label for="${p}-zones">Zones et frais de livraison</label><input id="${p}-zones" name="deliveryZones" maxlength="160" value="${esc(u.deliveryZones || '')}" placeholder="ex. Tout Douala 1 000 FCFA, Bonabéri 1 500 FCFA"></div>`;
 }
 function shopRules(f) {
   const yes = n => (f.querySelector(`input[name=${n}]:checked`) || {}).value === 'yes';
-  return { hasShop: [V.req('Répondez oui ou non.')], shopAddress: [v => yes('hasShop') && !v ? "Indiquez l'adresse de la boutique." : null, V.len(0, 160)], delivers: [V.req('Répondez oui ou non.')], deliveryZones: [V.len(0, 160)] };
+  return { transports: [() => yes('delivers') && !f.querySelector('input[name=transports]:checked') ? 'Cochez au moins un moyen de livraison.' : null], hasShop: [V.req('Répondez oui ou non.')], shopAddress: [v => yes('hasShop') && !v ? "Indiquez l'adresse de la boutique." : null, V.len(0, 160)], delivers: [V.req('Répondez oui ou non.')], deliveryZones: [V.len(0, 160)] };
 }
 function readShopFields(f, u) {
   const v = n => (f.querySelector(`input[name=${n}]:checked`) || {}).value; const el = f.elements;
@@ -957,6 +960,7 @@ function readShopFields(f, u) {
   u.shopAddress = u.hasShop ? el.shopAddress.value.trim() : ''; u.shopHours = u.hasShop ? el.shopHours.value.trim() : '';
   u.shopLat = u.hasShop ? el.shopLat.value : ''; u.shopLng = u.hasShop ? el.shopLng.value : '';
   u.deliveryZones = u.delivers ? el.deliveryZones.value.trim() : '';
+  u.transports = u.delivers ? Array.from(f.querySelectorAll('input[name=transports]:checked')).map(x => x.value) : [];
 }
 function phoneHtml(n, cls = '') {
   const d = normPhone(n) || String(n || '').replace(/\D/g, ''); if (!d) return '';
@@ -1144,84 +1148,14 @@ function baseData() {
       producerPlanEnabled: true, aiMode: 'local', aiEndpoint: '', aiModel: CONFIG.anthropic.defaultModel,
       contact: { address: 'Douala, Cameroun', phone: '', whatsapp: '', email: '', hours: 'Lun – Sam, 7h – 19h' },
       social: { facebook: '', instagram: '', linkedin: '', tiktok: '' },
-      payment: { momo: '', om: '', name: '' }
+      payment: { momo: '', om: '', name: '' },
+      auth: { firebaseKey: '' }
     }
   };
 }
-/* Données d'exemple — toutes marquées example:true, supprimables d'un clic par l'admin. */
+/* Conservation par défaut selon la catégorie. */
 function defaultStorage(cat, name = '') { if (cat === 'elevage' || (cat === 'volaille' && !/oeuf|œuf/i.test(name))) return 'vivant'; if (cat === 'poisson' && !/fum/i.test(name)) return 'frais'; if (cat === 'transformes' || cat === 'cereales' || /fum/i.test(name)) return 'sec'; if (cat === 'tubercules') return 'ombre'; return 'ambiant'; }
-async function exampleData() {
-  const d = baseData(); d.mode = 'demo';
-  const now = Date.now(); const ago = (x, h = 0) => now - x * DAY - h * 36e5;
-  const sub = (plan, x) => plan === 'basic' ? { plan: 'basic' } : { plan, status: 'active', startedAt: ago(x), renewsAt: ago(x) + 30 * DAY };
-  const salt = 'exemple';
-  const pwDemo = await hashPw('demo123', salt), pwAdmin = await hashPw('admin123', salt);
-  const mk = (o) => ({ salt, status: 'active', following: [], example: true, avatar: '', cover: '', ...o });
-  d.users = [
-    mk({ id: 'u_admin', role: 'admin', name: 'Administrateur (exemple)', email: 'admin@greenflow.demo', password: pwAdmin, phone: '', whatsapp: '', location: 'Douala – Akwa', createdAt: ago(120), subscription: sub('basic') }),
-    mk({ id: 'u_p1', role: 'producer', name: 'Paul N.', farmName: 'Ferme de la Vallée (exemple)', email: 'producteur@greenflow.demo', password: pwDemo, phone: '237000000001', whatsapp: '237000000001', location: 'Douala – PK14', bio: "Profil d'exemple. Exploitation familiale : plantain, tomates et fruits, récoltés à la commande en périphérie de Douala.", createdAt: ago(100), subscription: sub('spark', 12) }),
-    mk({ id: 'u_p2', role: 'producer', name: 'Grace M.', farmName: 'Coopérative de Bonabéri (exemple)', email: 'coop@greenflow.demo', password: pwDemo, phone: '237000000002', whatsapp: '237000000002', location: 'Douala – Bonabéri', bio: "Profil d'exemple. Coopérative de maraîchers et producteurs de manioc qui vendent en gros aux restaurants.", createdAt: ago(80), subscription: sub('producer', 20) }),
-    mk({ id: 'u_p3', role: 'producer', name: 'Samuel T.', farmName: 'Collines Vertes de Buea (exemple)', email: 'buea@greenflow.demo', password: pwDemo, phone: '237000000003', whatsapp: '237000000003', location: 'Buea', bio: "Profil d'exemple. Légumes d'altitude et pommes de terre des pentes du mont Cameroun.", createdAt: ago(70), subscription: sub('basic') }),
-    mk({ id: 'u_p4', role: 'producer', name: 'Esther K.', farmName: 'Pêcheries de la Sanaga (exemple)', email: 'poisson@greenflow.demo', password: pwDemo, phone: '237000000004', whatsapp: '237000000004', location: 'Édéa', bio: "Profil d'exemple. Tilapia frais d'étangs et poisson fumé traditionnellement.", createdAt: ago(60), subscription: sub('producer', 8) }),
-    mk({ id: 'u_p5', role: 'producer', name: 'Joseph A.', farmName: 'Moungo Agro (exemple)', email: 'moungo@greenflow.demo', password: pwDemo, phone: '237000000005', whatsapp: '237000000005', location: 'Mbanga', bio: "Profil d'exemple. Volaille élevée en plein air, petit élevage et produits transformés.", createdAt: ago(45), subscription: sub('basic') }),
-    mk({ id: 'u_b1', role: 'buyer', name: 'Acheteur Exemple', email: 'acheteur@greenflow.demo', password: pwDemo, phone: '237000000010', whatsapp: '237000000010', location: 'Douala – Bonamoussadi', createdAt: ago(30), subscription: sub('basic'), following: ['u_p1', 'u_p4'] }),
-    mk({ id: 'u_b2', role: 'buyer', name: 'Restaurant Akwa (exemple)', email: 'restaurant@greenflow.demo', password: pwDemo, phone: '237000000011', whatsapp: '237000000011', location: 'Douala – Akwa', createdAt: ago(25), subscription: sub('spark', 5), following: ['u_p1', 'u_p2'] })
-  ];
-  const P = (id, producerId, name, category, price, unit, quantity, location, photos, description, views, x) =>
-    ({ id, producerId, name, category, price, unit, quantity, location, images: photos.map(U), description, views, sold: 0, status: 'active', example: true, createdAt: ago(x), updatedAt: ago(x), harvestedAt: ago(Math.min(x, 2)), storage: defaultStorage(category, name), likes: [] });
-  d.products = [
-    P('p_plantain', 'u_p1', 'Banane plantain', 'fruits', 3500, 'régime', 40, 'Douala – PK14', ['1571771894821-ce9b6c11b08e', '1603833665858-e61d17a86224'], 'Régimes de plantain fermes, récoltés à la commande. Idéal pour les frites, le plantain bouilli ou le ndolé.', 256, 3),
-    P('p_tomate', 'u_p1', 'Tomates fraîches', 'legumes', 700, 'kg', 300, 'Douala – PK14', ['1546094096-0df4bcaaa337', '1592924357228-91a4daadcfea'], 'Tomates mûres et fermes cueillies le matin. Disponibles en cageots pour restaurants et revendeurs.', 198, 1),
-    P('p_ananas', 'u_p1', 'Ananas sucré', 'fruits', 800, 'pièce', 120, 'Douala – PK14', ['1550258987-190a2d41a8ba'], 'Ananas juteux et sucrés, parfaits pour jus, hôtels et familles.', 143, 6),
-    P('p_banane', 'u_p1', 'Bananes douces', 'fruits', 1500, 'régime', 60, 'Douala – PK14', ['1603833665858-e61d17a86224'], 'Bananes dessert livrées légèrement vertes pour mûrir à la maison.', 97, 9),
-    P('p_pasteque', 'u_p1', 'Pastèque', 'fruits', 2000, 'pièce', 50, 'Douala – PK14', ['1587049352846-4a222e784d38'], 'Grosses pastèques sucrées, environ 5 kg chacune.', 61, 13),
-    P('p_gombo', 'u_p2', 'Gombo frais', 'legumes', 900, 'kg', 80, 'Douala – Bonabéri', ['1425543103986-22abb7d7e8d2'], 'Jeunes gombos tendres, parfaits pour la sauce gombo.', 76, 4),
-    P('p_piment', 'u_p2', 'Piment fort', 'legumes', 1500, 'kg', 45, 'Douala – Bonabéri', ['1583119022894-919a68a3d0e3'], 'Piments locaux très forts, frais ou séchés sur demande.', 88, 7),
-    P('p_manioc', 'u_p2', 'Manioc frais', 'tubercules', 9000, 'sac', 30, 'Douala – Bonabéri', ['1595855759920-86582396756a'], 'Manioc doux fraîchement récolté, sac de 50 kg. À transformer sous 48 h.', 64, 12),
-    P('p_aubergine', 'u_p2', 'Aubergines locales', 'legumes', 800, 'kg', 55, 'Douala – Bonabéri', ['1615484477778-ca3b77940c25'], 'Aubergines locales blanches et violettes (garden eggs).', 52, 15),
-    P('p_riz', 'u_p2', 'Riz blanc local', 'cereales', 750, 'kg', 400, 'Douala – Bonabéri', ['1586201375761-83865001e31c'], 'Riz décortiqué localement, au kilo ou en sac de 25 kg.', 39, 22),
-    P('p_pdt', 'u_p3', 'Pommes de terre', 'tubercules', 12500, 'sac', 50, 'Buea', ['1518977676601-b53f82aba655'], "Pommes de terre d'altitude, sac de 25 kg, lavées et calibrées.", 121, 5),
-    P('p_chou', 'u_p3', 'Chou vert', 'legumes', 600, 'pièce', 200, 'Buea', ['1594282486552-05b4d80fbb9f'], "Gros choux bien serrés cultivés en altitude.", 45, 10),
-    P('p_carotte', 'u_p3', 'Carottes', 'legumes', 900, 'kg', 150, 'Buea', ['1598170845058-32b9d6a5da37'], 'Carottes sucrées et croquantes, en vrac ou en sacs de 10 kg.', 83, 2),
-    P('p_avocat', 'u_p3', 'Avocats', 'fruits', 1200, 'kg', 90, 'Buea', ['1523049673857-eb18f1d7b578'], 'Avocats crémeux, mûrs en 2 à 4 jours.', 110, 8),
-    P('p_miel', 'u_p3', "Miel d'altitude", 'transformes', 5000, 'litre', 25, 'Buea', ['1587049352851-8d4e89133924'], "Miel brut d'apiculteurs des hauts plateaux, non filtré.", 47, 16),
-    P('p_tilapia', 'u_p4', 'Tilapia frais', 'poisson', 2500, 'kg', 70, 'Édéa', ['1544943910-4c1dc44aab44'], "Tilapia d'étang, vidé sur demande et conservé sur glace.", 134, 2),
-    P('p_fume', 'u_p4', 'Poisson fumé', 'poisson', 4000, 'kg', 35, 'Édéa', ['1510130387422-82bed34b37e9'], 'Poisson fumé au feu de bois, idéal pour les sauces. Se conserve plusieurs semaines.', 69, 14),
-    P('p_poulet', 'u_p5', 'Poulet du village', 'volaille', 4500, 'pièce', 60, 'Mbanga', ['1548550023-2bdb3c5beed7'], 'Poulet élevé en plein air, environ 1,8 kg vif.', 92, 6),
-    P('p_oeufs', 'u_p5', 'Œufs frais', 'volaille', 2500, 'plateau', 100, 'Mbanga', ['1582722872445-44dc5f7e3c8f'], 'Plateau de 30 œufs frais ramassés chaque jour.', 77, 3),
-    P('p_chevre', 'u_p5', 'Chèvre sur pied', 'elevage', 45000, 'tête', 8, 'Mbanga', ['1524024973431-2ad916746881'], 'Chèvre adulte en bonne santé, environ 25 kg. Visite possible avant achat.', 41, 20),
-    P('p_mais', 'u_p5', 'Maïs sec jaune', 'cereales', 15000, 'sac', 40, 'Mbanga', ['1551754655-cd27e38d2076'], 'Maïs séché au soleil, sac de 50 kg, pour farine, provende ou brasserie.', 58, 18),
-    P('p_huile', 'u_p5', 'Huile de palme rouge', 'transformes', 1200, 'litre', 200, 'Mbanga', ['1474979266404-7eaacbcd87c5'], 'Huile de palme pressée localement, bidons de 1 à 20 L.', 66, 11)
-  ];
-  const items = (...arr) => arr.map(([pid, qty]) => { const p = d.products.find(x => x.id === pid); return { productId: pid, name: p.name, price: p.price, unit: p.unit, qty, image: cover(p), category: p.category }; });
-  const O = (id, buyerId, producerId, its, status, created, extra = {}) => {
-    const b = d.users.find(u => u.id === buyerId), pr = d.users.find(u => u.id === producerId);
-    const o = { id, buyerId, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status, createdAt: created, delivery: 'pickup', address: '', transport: '', phone: b.phone, note: '', example: true, payment: { method: 'cash', status: status === 'completed' ? 'confirmed' : 'unpaid' }, buyerName: b.name, producerName: pr.farmName, ...extra };
-    const path = status === 'cancelled' ? ['pending', 'cancelled'] : STATUS_FLOW.slice(0, STATUS_FLOW.indexOf(status) + 1);
-    o.history = path.map((s, i) => ({ status: s, at: created + i * 5 * 36e5, by: i === 0 ? 'acheteur' : 'producteur' }));
-    o.updatedAt = o.history[o.history.length - 1].at; return o;
-  };
-  d.orders = [
-    O('o_1001', 'u_b1', 'u_p1', items(['p_plantain', 2]), 'completed', ago(5)),
-    O('o_1002', 'u_b1', 'u_p1', items(['p_tomate', 10]), 'pending', ago(0, 2), { note: 'Merci de choisir des tomates fermes.' }),
-    O('o_1003', 'u_b2', 'u_p1', items(['p_ananas', 20], ['p_banane', 5]), 'preparing', ago(1), { delivery: 'delivery', address: 'Akwa, boulevard de la Liberté' }),
-    O('o_1004', 'u_b2', 'u_p2', items(['p_manioc', 2]), 'accepted', ago(2)),
-    O('o_1005', 'u_b1', 'u_p4', items(['p_tilapia', 5]), 'ready', ago(1, 6)),
-    O('o_1006', 'u_b2', 'u_p1', items(['p_plantain', 6], ['p_tomate', 25]), 'completed', ago(10)),
-    O('o_1007', 'u_b2', 'u_p3', items(['p_pdt', 3]), 'completed', ago(7)),
-    O('o_1008', 'u_b1', 'u_p5', items(['p_oeufs', 2]), 'cancelled', ago(4)),
-    O('o_1009', 'u_b2', 'u_p1', items(['p_pasteque', 4]), 'completed', ago(3))
-  ];
-  d.orders.filter(o => o.status === 'completed').forEach(o => o.items.forEach(i => { const p = d.products.find(x => x.id === i.productId); if (p) p.sold += i.qty; }));
-  d.favorites = { u_b1: ['p_tilapia', 'p_avocat'], u_b2: ['p_tomate'] };
-  d.notifications = [
-    { id: 'n_1', userId: 'u_p1', title: 'Nouvelle commande', text: 'Acheteur Exemple a commandé 10 kg de Tomates fraîches.', link: '#/dashboard/orders', icon: 'fa-bag-shopping', read: false, at: ago(0, 2), example: true },
-    { id: 'n_2', userId: 'u_b1', title: 'Commande prête', text: 'Votre commande de tilapia est prête à être récupérée.', link: '#/dashboard/orders', icon: 'fa-truck-ramp-box', read: false, at: ago(0, 20), example: true }
-  ];
-  const shop = { u_p1: { hasShop: false, delivers: true, deliveryZones: 'Douala, 1 000 FCFA (exemple)' }, u_p2: { hasShop: true, shopAddress: 'Bonabéri, Douala', shopHours: 'Lun à Sam, 7h à 17h (exemple)', delivers: true, deliveryZones: 'Bonabéri et Akwa (exemple)' }, u_p3: { hasShop: false, delivers: false }, u_p4: { hasShop: true, shopAddress: 'Édéa', delivers: false } };
-  d.users.forEach(u => { if (shop[u.id]) Object.assign(u, shop[u.id]); });
-  return d;
-}
+
 
 const Store = {
   data: null, storageOK: true, recovered: false,
@@ -1234,6 +1168,12 @@ const Store = {
       const parsed = JSON.parse(raw);
       if (!this.isValid(parsed)) throw new Error('structure invalide');
       this.data = parsed; this.repair();
+      /* Version réelle : aucun compte, produit ni commande d'exemple n'est conservé. */
+      const d = this.data;
+      if (d.mode === 'demo' || d.users.some(u => u.example) || d.products.some(p => p.example) || d.orders.some(o => o.example)) {
+        this.removeExamples();
+        if (!d.users.some(u => u.role === 'admin')) { d.mode = 'new'; Store.save(); }
+      }
     } catch (e) {
       console.warn('GreenFlow : données corrompues, réinitialisation.', e);
       this.data = baseData(); this.recovered = true;
@@ -1253,6 +1193,7 @@ const Store = {
     d.settings.contact = Object.assign(baseData().settings.contact, d.settings.contact || {});
     d.settings.social = Object.assign(baseData().settings.social, d.settings.social || {});
     d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
+    d.settings.auth = Object.assign({ firebaseKey: '' }, d.settings.auth || {});
     if (!['new', 'demo', 'live'].includes(d.mode)) d.mode = 'live';
     const dedupe = arr => { const seen = new Set(); return arr.filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id)); };
     ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => { d[k] = dedupe(d[k]); });
@@ -1300,6 +1241,41 @@ const Store = {
 /* =========================================================================
    5. AUTH, ABONNEMENTS, NOTIFICATIONS, PANIER, FAVORIS, COMMANDES
    ========================================================================= */
+
+/* =========================================================================
+   VRAIE CONNEXION PAR EMAIL — Firebase Authentication (API REST officielle)
+   La « clé API Web » Firebase est un identifiant public de projet (ce n'est pas un secret) :
+   Google la conçoit pour être utilisée dans le navigateur. Firebase envoie lui-même les
+   emails de vérification et de réinitialisation du mot de passe.
+   ========================================================================= */
+const FB_ERR = {
+  EMAIL_EXISTS: 'Un compte existe déjà avec cet email.', EMAIL_NOT_FOUND: "Aucun compte n'utilise cet email.",
+  INVALID_PASSWORD: 'Mot de passe incorrect.', INVALID_LOGIN_CREDENTIALS: 'Email ou mot de passe incorrect.',
+  USER_DISABLED: 'Ce compte est désactivé.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Trop de tentatives : réessayez dans quelques minutes.',
+  WEAK_PASSWORD: 'Mot de passe trop faible (6 caractères minimum).', INVALID_EMAIL: 'Adresse email invalide.', MISSING_EMAIL: 'Entrez votre email.',
+  OPERATION_NOT_ALLOWED: "La connexion par email n'est pas activée dans Firebase (Authentication → Méthode de connexion → E-mail/Mot de passe).",
+  INVALID_ID_TOKEN: 'Session expirée : reconnectez-vous.', TOKEN_EXPIRED: 'Session expirée : reconnectez-vous.', CREDENTIAL_TOO_OLD_LOGIN_AGAIN: 'Session expirée : reconnectez-vous.',
+  API: 'Clé Firebase invalide : vérifiez-la dans Administration → Paramètres.', 'API_KEY_INVALID': 'Clé Firebase invalide : vérifiez-la dans Administration → Paramètres.'
+};
+const FBAuth = {
+  key() { return ((Store.data.settings || {}).auth || {}).firebaseKey || ''; },
+  on() { return !!this.key(); },
+  async call(method, body, key) {
+    let r;
+    try { r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${encodeURIComponent(key || this.key())}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { const err = new Error("Pas de connexion internet : impossible de joindre le service de connexion."); err.code = 'NETWORK'; throw err; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const msg = (j.error && j.error.message) || ''; const code = msg.split(/[\s:]/)[0]; const err = new Error(FB_ERR[code] || `Erreur du service de connexion (${msg || r.status}).`); err.code = code; throw err; }
+    return j;
+  },
+  signUp(email, password) { return this.call('signUp', { email, password, returnSecureToken: true }); },
+  signIn(email, password) { return this.call('signInWithPassword', { email, password, returnSecureToken: true }); },
+  sendVerify(idToken) { return this.call('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken }); },
+  sendReset(email) { return this.call('sendOobCode', { requestType: 'PASSWORD_RESET', email }); },
+  async verified(idToken) { const j = await this.call('lookup', { idToken }); return !!(((j.users || [])[0] || {}).emailVerified); },
+  changePw(idToken, password) { return this.call('update', { idToken, password, returnSecureToken: true }); },
+  test(key, email) { return this.call('createAuthUri', { identifier: email, continueUri: 'https://localhost' }, key); }
+};
 const Auth = {
   current() {
     let s = null; try { s = JSON.parse(LS.getItem(CONFIG.sessionKey) || 'null'); } catch (e) { s = null; }
@@ -1307,10 +1283,41 @@ const Auth = {
     const u = Store.user(s.userId); return u && u.status === 'active' ? u : null;
   },
   async login(email, password) {
+    if (FBAuth.on()) return this.loginEmail(email, password);
+    return this.loginLocal(email, password);
+  },
+  /* Connexion vérifiée par email (Firebase). Le profil GreenFlow reste sur cet appareil. */
+  async loginEmail(email, password) {
+    const em = String(email || '').trim().toLowerCase(); password = String(password || '');
+    const local = Store.data.users.find(x => String(x.email || '').trim().toLowerCase() === em);
+    let res;
+    try { res = await FBAuth.signIn(em, password); }
+    catch (e) {
+      if (e.code === 'NETWORK') {
+        if (local && local.fbVerified && await checkPw(local, password)) { if (local.status !== 'active') return { error: 'Ce compte a été suspendu par un administrateur.' }; this.setSession(local.id); Cart.mergeGuest(local.id); toast('Hors ligne : connexion avec votre email déjà vérifié.', 'info'); return { user: local }; }
+        return { error: e.message };
+      }
+      if (['EMAIL_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS'].includes(e.code) && local && !local.fbVerified && await checkPw(local, password)) {
+        /* Compte créé avant l'activation de la vérification : on le relie à l'email. */
+        try { const su = await FBAuth.signUp(em, password); local.fbUid = su.localId; Store.save(); await FBAuth.sendVerify(su.idToken); UI.pendingVerify = { email: em, idToken: su.idToken }; return { error: `Nous avons envoyé un lien de vérification à ${em}. Ouvrez-le (pensez aux spams), puis reconnectez-vous.`, verify: true, field: 'email' }; }
+        catch (e2) { if (e2.code !== 'EMAIL_EXISTS') return { error: e2.message }; }
+      }
+      return { error: e.code === 'EMAIL_NOT_FOUND' ? "Aucun compte n'utilise cet email. Créez un compte." : e.message, field: e.code === 'EMAIL_NOT_FOUND' ? 'email' : 'password' };
+    }
+    let ok = false; try { ok = await FBAuth.verified(res.idToken); } catch (e) { return { error: e.message }; }
+    if (!ok) { UI.pendingVerify = { email: em, idToken: res.idToken }; return { error: "Votre email n'est pas encore vérifié. Ouvrez le lien reçu par email (pensez aux spams), puis reconnectez-vous.", verify: true, field: 'email' }; }
+    let u = local;
+    if (!u) { u = await this.createUser({ role: 'buyer', name: em.split('@')[0], email: em, password, whatsapp: '', location: '' }); notifyAdmins('Nouvel inscrit', `${u.email} s'est connecté pour la première fois sur cet appareil.`, '#/admin/users', 'fa-user-plus'); }
+    if (u.status !== 'active') return { error: 'Ce compte a été suspendu par un administrateur.' };
+    u.fbUid = res.localId; u.fbVerified = true;
+    if (!await checkPw(u, password)) { u.salt = newSalt(); u.password = await hashPw(password, u.salt); }
+    Store.save(); this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
+  },
+  async loginLocal(email, password) {
     const em = String(email || '').trim().toLowerCase();
     const u = Store.data.users.find(x => String(x.email || '').trim().toLowerCase() === em);
     if (!u) return { error: Store.data.users.length ? "Aucun compte n'utilise cet email. Vérifiez l'orthographe ou créez un compte." : "Aucun compte n'existe encore sur cet appareil. Créez un compte.", field: 'email' };
-    if (!await checkPw(u, String(password || ''))) return { error: 'Mot de passe incorrect. Vérifiez les majuscules, ou demandez à l\'administrateur de le réinitialiser.', field: 'password' };
+    if (!await checkPw(u, String(password || ''))) return { error: 'Mot de passe incorrect. Vérifiez les majuscules, ou touchez « Mot de passe oublié ».', field: 'password' };
     if (u.password.indexOf('s$') !== 0 || u.password !== await hashPw(password, u.salt || '')) { u.salt = newSalt(); u.password = await hashPw(String(password).trim() === password ? password : password.trim(), u.salt); Store.save(); }
     if (u.status !== 'active') return { error: 'Ce compte a été suspendu par un administrateur.' };
     this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
@@ -1402,7 +1409,7 @@ const Orders = {
     arr.forEach(({ p, qty }) => { p.quantity -= qty; });
     const now = Date.now();
     const o = { id: Store.newId('o'), buyerId: buyer.id, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status: 'pending',
-      delivery: details.delivery, address: details.address || '', transport: details.delivery === 'delivery' ? (details.transport || 'libre') : '', wantedDate: details.date || '',
+      delivery: details.delivery, address: details.address || '', transport: '', wantedDate: details.date || '',
       phone: details.phone, note: details.note || '', geoLat: details.lat || '', geoLng: details.lng || '', payment: { method: details.payMethod || 'cash', status: 'unpaid' },
       buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'acheteur' }] };
     Store.data.orders.push(o);
@@ -1476,7 +1483,6 @@ function render() {
   $('#app').innerHTML = view(r, user);
   document.body.dataset.route = r.name;
   $('#footer').classList.toggle('hidden', ['dashboard', 'admin', 'ai', 'login', 'register'].includes(r.name));
-  $('#demo-bar').classList.toggle('hidden', Store.data.mode !== 'demo' || UI.demoBarClosed);
   renderChrome();
   if (r.name === 'ai') { scrollChat(); const ta = $('#ai-input'); if (ta && innerWidth > 960) ta.focus(); }
   if (r.name === 'how' || r.name === 'about') requestAnimationFrame(() => { const el = document.getElementById(r.name); if (el) el.scrollIntoView({ behavior: 'smooth' }); });
@@ -1616,7 +1622,7 @@ function viewHome() {
         <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livraison moto, taxi, camion, voiture</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
       </div>
       <div class="hero-visual">
-        <div class="hero-img">${img(U('1542838132-92c53300491e'), 'Fruits et légumes frais au marché', '🥬')}</div>
+        <div class="hero-img">${heroVisual()}</div>
         <div class="float-card a"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${plural(pubs.length, 'produit disponible', 'produits disponibles')}</b><span class="muted">${latest ? 'Dernier ajout : ' + esc(latest.name) : 'Soyez le premier producteur'}</span></span></div>
         <div class="float-card b"><span class="ic"><i class="fa-solid fa-mobile-screen"></i></span><span><b>MoMo · Orange Money</b><span class="muted">Payez le producteur directement</span></span></div>
       </div>
@@ -1692,7 +1698,7 @@ function viewHome() {
 
   <section class="section alt textured" id="about">
     <div class="container about-grid">
-      <div class="about-img">${img(U('1500651230702-0e2d8a49d4ad'), 'Champs cultivés', '🌾')}</div>
+      <div class="about-img">${emojiMosaic()}</div>
       <div>
         <span class="kicker">À propos de GreenFlow</span>
         <h2 style="font-size:clamp(24px,3vw,34px)">Conçu à Douala pour l'agriculture camerounaise</h2>
@@ -1865,7 +1871,7 @@ function reviewsHtml(p, user) {
     <div class="mt-2">${list.map(c => { const a = Store.user(c.userId); return `<div class="review"><div class="row between"><span class="row" style="gap:8px">${avatarHtml(a)}<span><b class="small">${esc(c.userName)}</b>${c.userId === p.producerId ? ' <span class="badge green">Producteur</span>' : ''}<br><span class="xs muted">${timeAgo(c.at)}</span></span></span>${c.rating ? stars(c.rating) : ''}</div>
       <p class="small mt-1 mb-0" style="white-space:pre-wrap">${esc(c.text)}</p>${user && (user.id === c.userId || user.role === 'admin') ? `<button class="btn btn-ghost btn-xs mt-1" data-action="delete-review" data-id="${c.id}" data-pid="${p.id}"><i class="fa-regular fa-trash-can"></i>Supprimer</button>` : ''}</div>`; }).join('') || '<p class="small muted">Soyez le premier à donner votre avis.</p>'}</div></div>`;
 }
-/* Demande de livraison : l'acheteur écrit où livrer et choisit le moyen de transport. */
+/* Demande de livraison : l'acheteur écrit où livrer ; le vendeur choisit le moyen de transport. */
 function openDeliveryModal(id, qty = 1) {
   const p = Store.product(id); if (!p) return toast('Produit introuvable.', 'error');
   const user = Auth.current();
@@ -1882,7 +1888,7 @@ function openDeliveryModal(id, qty = 1) {
     <div class="form-grid">
       <div class="field"><label for="dl-qty">Quantité (${esc(p.unit)}) <span class="req">*</span></label><input id="dl-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}" data-change="dl-total"></div>
       <div class="field"><label for="dl-date">${pickup ? 'Date de retrait' : 'Date souhaitée'}</label><input id="dl-date" name="date" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${tomorrow}"></div>
-      ${pickup ? '' : `<div class="field full"><label>Moyen de livraison <span class="req">*</span></label><div class="transport-pick">${DELIVERY_MODES.map((m, i) => `<label><input type="radio" name="transport" value="${m.id}" ${i === 0 ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
+      ${pickup ? '' : `<div class="field full"><span class="label">Moyen de livraison</span><p class="small mb-0">${sellerModesText(pr) ? `Le vendeur livre par <b>${esc(sellerModesText(pr))}</b> et choisit le moyen adapté à votre commande.` : 'Le vendeur choisit le moyen de livraison adapté à votre commande.'}</p></div>
       <div class="field full"><label for="dl-addr">Où livrer ? <span class="req">*</span></label><textarea id="dl-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie)">${esc(user.location || '')}</textarea>
         <input type="hidden" name="geoLat"><input type="hidden" name="geoLng">
         <div class="row mt-1" style="gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="geo-fill" data-lat="geoLat" data-lng="geoLng"><i class="fa-solid fa-location-dot"></i>Partager ma position GPS</button><span class="xs muted geo-status"></span></div><div class="map-prev"></div></div>`}
@@ -1907,17 +1913,22 @@ function openReportModal(id) {
   </form>`, { label: 'Signalement' });
 }
 
-/* ---------- PREMIER LANCEMENT ---------- */
-function openOnboarding() {
-  openModal(`<div class="modal-body" data-locked>
-    <div class="onb-logo">${logoSvg('')}<div><span class="brand-word" style="font-size:26px">Green<b>Flow</b></span><br><span class="small muted">Connecting Farmers. Empowering Agriculture.</span></div></div>
-    <h2 class="center mt-2" style="font-size:20px">Bienvenue ! Comment voulez-vous démarrer ?</h2>
-    <div style="display:grid;gap:12px" class="mt-2">
-      <button class="choice" data-action="onb-live"><span class="ic"><i class="fa-solid fa-rocket"></i></span><span><b>Lancer la plateforme (vide)</b><span>Aucune fausse donnée. Vous créez le compte administrateur, puis les vrais producteurs et acheteurs s'inscrivent.</span></span></button>
-      <button class="choice" data-action="onb-demo"><span class="ic"><i class="fa-solid fa-flask"></i></span><span><b>Explorer avec des exemples</b><span>Produits, producteurs et commandes d'exemple, tous marqués « Exemple » et supprimables d'un clic par l'admin.</span></span></button>
-    </div>
-  </div>`, { label: 'Bienvenue', locked: true });
+/* Visuel d'accueil : les vraies photos publiées par les producteurs, sinon les catégories (pas de photo de banque d'images). */
+function emojiMosaic() { return `<div class="emoji-mosaic" role="img" aria-label="Catégories de produits">${CATEGORIES.map(c => `<span>${c.emoji}</span>`).join('')}<span>🌱</span></div>`; }
+function heroVisual() {
+  const ph = Store.publicProducts().map(p => ({ p, src: cover(p) })).filter(x => x.src).slice(0, 4);
+  if (ph.length >= 4) return `<div class="photo-mosaic">${ph.map(x => `<a href="#/market?p=${x.p.id}">${img(x.src, x.p.name, catOf(x.p.category).emoji)}</a>`).join('')}</div>`;
+  if (ph.length) return `<a href="#/market?p=${ph[0].p.id}" style="display:block;height:100%">${img(ph[0].src, ph[0].p.name, catOf(ph[0].p.category).emoji)}</a>`;
+  return emojiMosaic();
 }
+function openVerifyModal(email, sent = true) {
+  openModal(`${modalHead('Vérifiez votre email')}<div class="modal-body"><p>${sent ? `Nous avons envoyé un lien de vérification à <b>${esc(email)}</b>.` : `Votre compte est créé, mais l'email de vérification n'a pas pu partir pour <b>${esc(email)}</b>.`}</p>
+    <ol class="small" style="padding-left:20px"><li>Ouvrez votre boîte mail (regardez aussi dans les spams).</li><li>Touchez le lien « Vérifier ».</li><li>Revenez ici et connectez-vous.</li></ol></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-action="resend-verify">Renvoyer l'email</button><button class="btn btn-primary" data-action="close-modal">J'ai compris</button></div>`, { label: 'Vérifiez votre email' });
+  setTimeout(() => { const i = $('#l-email'); if (i) i.value = email; }, 50);
+}
+/* ---------- PREMIER LANCEMENT ---------- */
+function openOnboarding() { openAdminSetup(false); }
 function openAdminSetup(fromDemo) {
   openModal(`${modalHead(fromDemo ? 'Passer en mode réel' : 'Créer le compte administrateur', !!fromDemo)}
   <form class="modal-body" data-form="admin-setup" data-from-demo="${fromDemo ? 1 : ''}" ${fromDemo ? '' : 'data-locked'} novalidate>
@@ -1954,7 +1965,7 @@ function viewProducerProfile(r) {
   const u = Store.user(r.param); if (!u || u.role !== 'producer' || u.status !== 'active') return viewNotFound();
   const s = producerStats(u.id); const me = Auth.current(); const following = me && (me.following || []).includes(u.id);
   const prods = Store.publicProducts().filter(p => p.producerId === u.id);
-  return `<div class="pcover">${img(u.cover || U('1464226184884-fa280b87c399'), 'Couverture', '🌾')}${me && me.id === u.id ? '<a href="#/dashboard/profile" class="btn btn-white btn-sm cover-edit"><i class="fa-solid fa-camera"></i>Modifier</a>' : ''}</div>
+  return `<div class="pcover">${u.cover ? img(u.cover, 'Couverture', '🌾') : '<div class="img-fallback" role="img" aria-label="Couverture">🌾</div>'}${me && me.id === u.id ? '<a href="#/dashboard/profile" class="btn btn-white btn-sm cover-edit"><i class="fa-solid fa-camera"></i>Modifier</a>' : ''}</div>
   <div class="container">
     <div class="profile-head">${avatarHtml(u, 'lg')}
       <div style="flex:1;min-width:220px;padding-bottom:6px"><h1 style="font-size:28px;margin:0">${esc(u.farmName)}</h1>
@@ -2034,7 +2045,6 @@ function pwField(id, name, label, auto) {
     <button type="button" class="pw-toggle" data-action="toggle-pw" data-target="${id}" aria-label="Afficher le mot de passe"><i class="fa-regular fa-eye"></i></button></div></div>`;
 }
 function viewLogin() {
-  const demo = Store.data.mode === 'demo';
   return `<div class="auth-wrap">${authSide('Bon retour !', 'Connectez-vous pour gérer vos commandes, vos produits et vos favoris.')}
   <div class="auth-main"><div class="auth-card"><h1>Connexion</h1><p class="muted">Accédez à votre compte GreenFlow.</p>
     <form data-form="login" novalidate>
@@ -2044,8 +2054,6 @@ function viewLogin() {
       <button class="btn btn-primary btn-block btn-lg" type="submit">Se connecter</button>
     </form>
     <p class="center mt-2 small">Pas encore de compte ? <a href="#/register">Créer un compte</a></p>
-    ${demo ? `<div class="divider">Comptes d'exemple</div><div class="demo-accounts">${[['acheteur@greenflow.demo', 'demo123', 'Acheteur', 'fa-basket-shopping'], ['producteur@greenflow.demo', 'demo123', 'Producteur', 'fa-tractor'], ['admin@greenflow.demo', 'admin123', 'Administrateur', 'fa-shield-halved']]
-      .map(a => `<button class="demo-acc" data-action="demo-login" data-email="${a[0]}" data-pw="${a[1]}"><span class="ic"><i class="fa-solid ${a[3]}"></i></span><span><b class="small">${a[2]}</b><small>${a[0]} · ${a[1]}</small></span></button>`).join('')}</div>` : ''}
   </div></div></div>`;
 }
 function viewRegister(r) {
@@ -2106,7 +2114,7 @@ function viewCart() {
         <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="label mb-1">Remise</legend>
           <label class="check mb-1"><input type="radio" name="delivery" value="pickup" checked data-change="delivery-change"> Retrait chez le producteur</label>
           <label class="check"><input type="radio" name="delivery" value="delivery" data-change="delivery-change"> Livraison (moto, taxi, camion, voiture)</label></fieldset>
-        <div class="hidden" id="addr-field"><div class="field"><label>Moyen de livraison <span class="req">*</span></label><div class="transport-pick">${DELIVERY_MODES.map((m, i) => `<label><input type="radio" name="transport" value="${m.id}" ${i === 0 ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
+        <div class="hidden" id="addr-field"><p class="small muted">Le vendeur choisit le moyen de livraison (moto, taxi, voiture, camion) et vous le verrez dans la commande.</p>
           <div class="field"><label for="co-addr">Où livrer ? <span class="req">*</span></label><textarea id="co-addr" name="address" maxlength="200" style="min-height:64px" placeholder="Quartier, rue, point de repère"></textarea></div></div>
         <div class="field"><label for="co-pay">Paiement</label><select id="co-pay" name="payMethod">${PAY_METHODS.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
         <div class="field"><label for="co-phone">Votre téléphone <span class="req">*</span></label><input id="co-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
@@ -2162,7 +2170,7 @@ function deliveryLine(o) {
   const dm = deliveryOf(o.transport); const q = placeQ(o.address === 'Position GPS partagée' ? '' : o.address, o.geoLat, o.geoLng);
   const pr = Store.user(o.producerId);
   if (o.delivery !== 'delivery') { const sq = pr && pr.hasShop ? shopQ(pr) : ''; return `<i class="fa-solid fa-person-walking"></i> Retrait ${pr && pr.hasShop ? `à la boutique : ${esc(pr.shopAddress)}${sq ? ` · <a target="_blank" rel="noopener" href="${gmapDir(sq)}">Itinéraire Google Maps</a>` : ''}` : 'chez le producteur'}${o.wantedDate ? ` · le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}`; }
-  return o.delivery === 'delivery' ? `<i class="fa-solid ${dm ? dm.icon : 'fa-truck'}"></i> Livraison${dm ? ' par ' + dm.name.toLowerCase() : ''} : ${esc(o.address || '')}${q ? ` · <a target="_blank" rel="noopener" href="${gmapLink(q)}">${o.geoLat ? 'Position GPS sur Google Maps' : 'Voir sur Google Maps'}</a>` : ''}${o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}` : '<i class="fa-solid fa-person-walking"></i> Retrait chez le producteur';
+  return o.delivery === 'delivery' ? `<i class="fa-solid ${dm ? dm.icon : 'fa-truck'}"></i> Livraison${dm ? ' par ' + dm.name.toLowerCase() : ' (moyen choisi par le vendeur)'} : ${esc(o.address || '')}${q ? ` · <a target="_blank" rel="noopener" href="${gmapLink(q)}">${o.geoLat ? 'Position GPS sur Google Maps' : 'Voir sur Google Maps'}</a>` : ''}${o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}` : '<i class="fa-solid fa-person-walking"></i> Retrait chez le producteur';
 }
 /* Paiement direct au producteur : MoMo / OM / espèces, avec référence de transaction. */
 function paymentBlock(o, user, persp) {
@@ -2189,6 +2197,7 @@ function orderCard(o, user, persp) {
     <div class="row between"><div><b>Commande n°${shortId(o.id)}</b> ${statusBadge(o.status)} ${o.example ? '<span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">${fmtDate(o.createdAt, true)} · ${persp === 'producer' ? 'Acheteur' : 'Producteur'} : <b style="color:var(--text)">${esc(otherName)}</b></span></div><b style="font-size:18px;color:var(--secondary)">${fcfa(o.total)}</b></div>
     <div class="small mt-1">${o.items.map(i => `${esc(i.qty)} ${esc(i.unit)} × ${esc(i.name)} <span class="muted">(${fcfa(i.price)})</span>`).join(' · ')}</div>
     <div class="xs muted mt-1">${deliveryLine(o)}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}</div>
+    ${persp === 'producer' && o.delivery === 'delivery' && !['completed', 'cancelled'].includes(o.status) ? `<div class="row mt-1" style="gap:8px;align-items:center"><label class="small" for="tr-${o.id}"><b>Moyen de livraison :</b></label><select id="tr-${o.id}" class="input-sm" data-change="order-transport" data-id="${o.id}"><option value="">Choisir</option>${(sellerModes(user).length ? sellerModes(user) : DELIVERY_MODES.filter(m => m.id !== 'libre')).map(m => `<option value="${m.id}" ${o.transport === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>` : ''}
     ${tracker(o)}
     ${paymentBlock(o, user, persp)}
     <div class="row mt-2">${orderActions(o, user)}<button class="btn btn-ghost btn-sm" data-action="order-details" data-id="${o.id}"><i class="fa-solid fa-list"></i>Détails</button>${tel ? phoneHtml(tel) : ''}</div>
@@ -2338,7 +2347,7 @@ function profileView(user) {
     <form data-form="profile" novalidate><div class="form-grid">
       <div class="field"><label for="pp-name">Nom complet <span class="req">*</span></label><input id="pp-name" name="name" maxlength="60" value="${esc(user.name)}"></div>
       ${isProd ? `<div class="field"><label for="pp-farm">Nom de la ferme <span class="req">*</span></label><input id="pp-farm" name="farmName" maxlength="60" value="${esc(user.farmName || '')}"></div>` : ''}
-      <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" autocapitalize="none" spellcheck="false" value="${esc(user.email)}"></div>
+      <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" autocapitalize="none" spellcheck="false" value="${esc(user.email)}" ${FBAuth.on() && user.fbUid ? 'readonly title="Email vérifié : il sert à vous connecter."' : ''}></div>
       <div class="field"><label for="pp-wa">Téléphone ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
       <div class="field"><label for="pp-loc">Localisation <span class="req">*</span></label><input id="pp-loc" name="location" list="city-list2" maxlength="60" value="${esc(user.location || '')}"><datalist id="city-list2">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
       ${isProd ? `<div class="field"><label for="pp-momo">Numéro MTN MoMo (pour être payé)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
@@ -2402,7 +2411,7 @@ function viewAdmin(r, user) {
   const paid = d.users.filter(u => plan(u) !== 'basic'); let c = '';
   if (tab === 'overview') {
     const gmv = d.orders.filter(o => o.status === 'completed').reduce((s, o) => s + o.total, 0);
-    c = dashTitle('Vue d\'ensemble de la plateforme', d.mode === 'demo' ? 'Les données d\'exemple sont incluses dans ces chiffres.' : 'Chiffres en direct.', d.mode === 'demo' ? '<button class="btn btn-primary" data-action="go-live"><i class="fa-solid fa-rocket"></i>Passer en mode réel</button>' : '') +
+    c = dashTitle('Vue d\'ensemble de la plateforme', 'Chiffres en direct.') +
       `<div class="kpis">${kpi('fa-users', d.users.length, 'Utilisateurs')}${kpi('fa-tractor', d.users.filter(u => u.role === 'producer').length, 'Producteurs', 'blue')}${kpi('fa-seedling', d.products.length, 'Produits', 'amber')}${kpi('fa-receipt', d.orders.length, 'Commandes', 'purple')}</div>
       <div class="kpis">${kpi('fa-coins', fcfa(gmv), 'Valeur des commandes terminées')}${kpi('fa-heart', d.products.reduce((s, p) => s + (p.likes || []).length, 0), "J'aime", 'amber')}${kpi('fa-comment', (d.reviews || []).length, 'Avis', 'purple')}${kpi('fa-flag', openReports, 'Signalements ouverts', 'blue')}</div>
       <div class="grid-2"><div class="card card-pad"><div class="card-title">Commandes — 14 derniers jours</div>${lineChart(dailySeries(d.orders, 14, () => 1), 'Commandes par jour')}</div><div class="card card-pad"><div class="card-title">Commandes par statut</div>${barList(Object.keys(STATUS_META).map(s => ({ label: STATUS_META[s].label, value: d.orders.filter(o => o.status === s).length })))}</div></div>
@@ -2413,9 +2422,9 @@ function viewAdmin(r, user) {
     const q = UI.adminUserQ.toLowerCase(); const list = d.users.filter(u => !q || [u.name, u.email, u.farmName, u.role, u.location].join(' ').toLowerCase().includes(q));
     c = dashTitle('Utilisateurs', plural(d.users.length, 'compte', 'comptes')) + `<form class="toolbar" data-form="admin-user-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label class="sr-only" for="au-q">Rechercher</label><input id="au-q" name="q" class="input" type="search" placeholder="Nom, email, rôle" value="${esc(UI.adminUserQ)}"></div><button class="btn btn-primary">Rechercher</button></form>
       <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Formule</th><th>Ville</th><th>Inscrit le</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
-      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${esc(u.location || '—')}</td><td class="small">${fmtDate(u.createdAt)}</td>
+      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.fbVerified ? ' <span class="badge green">Email vérifié</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${esc(u.location || '—')}</td><td class="small">${fmtDate(u.createdAt)}</td>
         <td>${u.status === 'active' ? '<span class="badge green">Actif</span>' : '<span class="badge red">Suspendu</span>'}</td>
-        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">Nouveau mot de passe</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
+        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">${FBAuth.on() ? 'Envoyer un lien mot de passe' : 'Nouveau mot de passe'}</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
   }
   if (tab === 'products') {
     c = dashTitle('Modération des produits', `${plural(d.products.length, 'produit', 'produits')} · ${d.products.filter(p => p.status !== 'active').length} masqué(s)`) + (d.products.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Producteur</th><th>Prix</th><th>Stock</th><th>Signal.</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
@@ -2456,16 +2465,24 @@ function viewAdmin(r, user) {
         ${[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok']].map(x => `<div class="field"><label for="st-${x[0]}">${x[1]} (lien)</label><input id="st-${x[0]}" name="${x[0]}" type="url" value="${esc(s.social[x[0]])}" placeholder="https://"></div>`).join('')}
         <button class="btn btn-primary" type="submit">Enregistrer</button>
       </form>
+      <div><form class="card card-pad mb-2" data-form="auth-settings" novalidate>
+        <div class="card-title"><span><i class="fa-regular fa-envelope" style="color:var(--primary)"></i> Connexion par email</span>${FBAuth.on() ? '<span class="badge green">Activée</span>' : '<span class="badge amber">Locale</span>'}</div>
+        <p class="small">${FBAuth.on() ? 'Les nouveaux comptes reçoivent un vrai email de vérification, et « Mot de passe oublié » envoie un vrai lien par email.' : "Pour l'instant, les comptes sont vérifiés seulement sur cet appareil, sans email. Activez la vraie vérification par email (gratuit) :"}</p>
+        <ol class="small" style="padding-left:18px"><li>Allez sur <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> et créez un projet (gratuit).</li><li><i>Authentication</i> → <i>Méthode de connexion</i> → activez <b>E-mail/Mot de passe</b>.</li><li><i>Authentication</i> → <i>Modèles</i> : choisissez le français pour les emails.</li><li><i>Paramètres du projet</i> → copiez la <b>Clé API Web</b> (elle commence par AIza) et collez-la ici.</li></ol>
+        <div class="field"><label for="st-fbkey">Clé API Web Firebase</label><input id="st-fbkey" name="firebaseKey" autocapitalize="none" spellcheck="false" value="${esc((s.auth || {}).firebaseKey || '')}" placeholder="AIza"></div>
+        <div class="field"><label for="st-fbpw">Votre mot de passe administrateur</label><input id="st-fbpw" name="adminPw" type="password" autocomplete="current-password"><p class="xs muted mb-0">Votre compte administrateur est relié à votre email en même temps (vous recevrez un lien de vérification).</p></div>
+        <p class="xs muted">Cette clé est un identifiant public de projet Firebase, prévu pour le navigateur : ce n'est pas une clé secrète. Laissez vide et enregistrez pour revenir à la connexion locale.</p>
+        <button class="btn btn-primary" type="submit">Enregistrer</button></form>
       <div class="card card-pad">
         <div class="card-title">Données</div>
-        ${d.mode === 'demo' ? '<p class="small muted">La plateforme contient des données d\'exemple.</p><button class="btn btn-primary mb-2" data-action="go-live"><i class="fa-solid fa-rocket"></i>Supprimer les exemples (mode réel)</button>' : '<p class="small muted"><span class="badge green">Mode réel</span> Aucune donnée d\'exemple.</p>'}
+        ${'<p class="small muted"><span class="badge green">Mode réel</span> Aucune donnée d\'exemple.</p>'}
         <button class="btn btn-outline mb-2" data-action="export-data"><i class="fa-solid fa-download"></i>Exporter une sauvegarde (JSON)</button>
         <p class="small muted mb-1">Effacer toutes les données de ce navigateur (comptes, produits, photos, commandes) et recommencer.</p>
         <button class="btn btn-danger" data-action="wipe-all"><i class="fa-solid fa-trash"></i>Tout effacer</button>
         <div class="card-title mt-3">Stockage</div>
         <p class="small muted mb-0">${Store.storageOK ? `Données : ${num(JSON.stringify(d).length / 1024)} Ko (localStorage). Photos : IndexedDB${ImageStore.ok ? '' : ' (indisponible)'}.` : 'Stockage indisponible : les modifications seront perdues à la fermeture.'}</p>
         <div class="notice mt-2"><i class="fa-solid fa-server"></i><p>Les données sont enregistrées sur cet appareil. Pour que tous les utilisateurs partagent la même marketplace en ligne, il faut connecter un serveur (base de données + authentification).</p></div>
-      </div></div>`;
+      </div></div></div>`;
   }
   return dashShell(user, tabs, tab, c, '#/admin/');
 }
@@ -2601,7 +2618,7 @@ Comptes : inscription gratuite comme Acheteur ou Producteur (nom, email, télép
 Fiche produit : photos (jusqu'à 5), prix en FCFA par unité, stock, localisation, conservation, date de récolte, badge de fraîcheur, contrôle qualité IA, numéro de téléphone du producteur (bouton copier / appeler), boutons Ajouter au panier, Livraison, J'aime, Favoris (enregistrer), Partager, Signaler, et une section Avis et commentaires (note de 1 à 5 étoiles + commentaire ; le producteur peut répondre).
 Fraîcheur : chaque produit a une date de récolte et un mode de conservation (ambiant, ombre aérée, réfrigéré/glace, congelé, séché/fumé, animal vivant). Le site estime chaque jour combien de jours le produit reste bon ; badges : Très frais, Frais, À consommer vite, Fraîcheur à vérifier. Si le producteur a lancé le contrôle qualité IA (photos + vidéo filmée), l'estimation de l'IA est utilisée et diminue avec les jours.
 Contrôle qualité IA (producteur) : Tableau de bord → Ajouter/Modifier un produit → ajouter des photos ou « Filmer / ajouter une vidéo » → « Analyser la qualité ». L'IA donne un état (excellent, bon, moyen, médiocre, impropre), une note sur 100, des observations, des conseils de conservation et les jours restants. Refaire l'analyse avec une photo du jour pour mettre à jour.
-Commander : 1) panier puis Confirmer (retrait ou livraison) — une commande par producteur ; ou 2) bouton « Livraison » sur un produit : quantité, date souhaitée, moyen de livraison (Moto, Tricycle, Taxi, Voiture, Camionnette, Camion, ou au choix du producteur), adresse « Où livrer ? », téléphone, mode de paiement, message au producteur. Les frais de transport se fixent avec le producteur.
+Commander : 1) panier puis Confirmer (retrait ou livraison) — une commande par producteur ; ou 2) bouton « Livraison » sur un produit : quantité, date souhaitée, adresse « Où livrer ? », téléphone, mode de paiement, message au producteur. C'est le vendeur qui indique ses moyens de livraison (moto, tricycle, taxi, voiture, camionnette, camion) dans son profil et qui choisit le moyen pour chaque commande ; l'acheteur le voit dans sa commande. Les frais de transport se fixent avec le producteur.
 Statuts : En attente → Acceptée → En préparation → Prête → Terminée (ou Annulée ; l'acheteur peut annuler tant que c'est En attente ; le stock est remis). Le producteur gère tout dans Tableau de bord → Commandes. Notifications via la cloche.
 Paiement : directement au producteur, par MTN Mobile Money (code *126#), Orange Money (code #150#) ou espèces à la remise. Le numéro MoMo/OM du producteur s'affiche dans la commande ; après avoir payé, l'acheteur saisit la référence de transaction et clique « J'ai payé » ; le producteur vérifie le SMS et clique « Confirmer le paiement reçu ». GreenFlow n'encaisse pas l'argent et ne débite pas automatiquement les comptes.
 S'abonner à un fermier : bouton « S'abonner » sur le profil d'un producteur, la liste des producteurs ou une fiche produit → on reçoit une notification à chaque nouveau produit. Liste dans Tableau de bord → Favoris → Mes abonnements.
@@ -2878,7 +2895,7 @@ function aiLocalReply(raw, hasImage) {
   if (has('retrait', 'recuperer'))
     return out(`<p>À la confirmation, choisissez <b>retrait chez le producteur</b> ou <b>livraison</b> (avec votre adresse). Les conditions et frais de livraison se fixent directement avec le producteur.</p><p>Suivez chaque commande : En attente → Acceptée → En préparation → Prête → Terminée, dans <a href="#/dashboard/orders">votre tableau de bord</a>.</p>`);
   if (has('livr', 'moto', 'taxi', 'camion', 'transport', 'voiture'))
-    return out(`<p>Pour vous faire livrer, touchez <b>Livraison</b> sur un produit (ou choisissez « Livraison » dans le panier) :</p><ol style="padding-left:20px;margin:6px 0"><li>la quantité et la date souhaitée,</li><li>le <b>moyen de livraison</b> : ${DELIVERY_MODES.map(m => m.name.toLowerCase()).join(', ')},</li><li><b>où livrer</b> (quartier, repère),</li><li>votre téléphone, le paiement (MoMo, Orange Money ou espèces) et un message.</li></ol><p>Le producteur reçoit la demande, fixe les frais de transport avec vous et met à jour le statut. Suivi dans <a href="#/dashboard/orders">vos commandes</a>.</p>`, ['Comment payer avec MoMo ?', 'Je cherche des tomates']);
+    return out(`<p>Pour vous faire livrer, touchez <b>Livraison</b> sur un produit (ou choisissez « Livraison » dans le panier) :</p><ol style="padding-left:20px;margin:6px 0"><li>la quantité et la date souhaitée,</li><li><b>où livrer</b> (quartier, repère),</li><li>votre téléphone, le paiement (MoMo, Orange Money ou espèces) et un message.</li></ol><p>Le producteur reçoit la demande, <b>choisit le moyen de livraison</b> (moto, taxi, voiture, camion), fixe les frais avec vous et met à jour le statut. Suivi dans <a href="#/dashboard/orders">vos commandes</a>.</p>`, ['Comment payer avec MoMo ?', 'Je cherche des tomates']);
   if (has('momo', 'mobile money', 'orange money', ' om', 'payer', 'paiement', 'argent'))
     return out(`<p>Vous payez <b>directement le producteur</b> :</p><ul><li><b>MTN MoMo</b> : composez <b>*126#</b> et envoyez le montant au numéro MoMo affiché dans votre commande.</li><li><b>Orange Money</b> : composez <b>#150#</b> et envoyez au numéro OM affiché.</li><li>ou <b>espèces</b> à la remise.</li></ul><p>Ensuite, dans <a href="#/dashboard/orders">Mes commandes</a>, saisissez la <b>référence de la transaction</b> (reçue par SMS) et touchez « J'ai payé ». Le producteur confirme la réception.</p>`, ['Comment fonctionne la livraison ?']);
   if (has('frais', 'fraicheur', 'qualite', 'pourri', 'abime', 'bon etat', 'encore bon'))
@@ -3064,13 +3081,11 @@ async function handleFiles(files, target) {
 }
 
 const Actions = {
-  'close-demo-bar': () => { UI.demoBarClosed = true; saveUI(); $('#demo-bar').classList.add('hidden'); },
   'toggle-menu': el => { const open = $('#topnav').classList.toggle('open'); el.setAttribute('aria-expanded', open); },
   'toggle-dropdown': el => { const dd = document.getElementById(el.dataset.target); const was = dd.classList.contains('open'); $$('.dropdown.open').forEach(d => d.classList.remove('open')); if (!was) dd.classList.add('open'); },
   'notifs-read-all': () => { myNotifications(Auth.current()).forEach(n => { n.read = true; }); Store.save(); renderChrome(); },
   'open-notif': el => { const n = Store.data.notifications.find(x => x.id === el.dataset.id); if (!n) return; n.read = true; Store.save(); if (n.link) go(n.link); else renderChrome(); },
   logout: () => { Auth.logout(); UI.aiConv = null; UI.aiAttach = null; toast('Vous êtes déconnecté.'); go('#/'); },
-  'demo-login': async el => { const res = await Auth.login(el.dataset.email, el.dataset.pw); if (res.error) return toast(res.error, 'error'); afterLogin(res.user); },
   'geo-fill': el => {
     const fm = el.closest('form'); const st = fm.querySelector('.geo-status');
     if (!navigator.geolocation) return toast("Votre appareil ne permet pas la localisation : écrivez l'adresse.", 'warn');
@@ -3084,7 +3099,17 @@ const Actions = {
     /* GPS précis d'abord, puis position approximative si le GPS ne répond pas. */
     navigator.geolocation.getCurrentPosition(done, err => err.code === 1 ? fail(err) : navigator.geolocation.getCurrentPosition(done, fail, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   },
+  'resend-verify': async el => {
+    const pv = UI.pendingVerify; if (!pv) return toast('Reconnectez-vous pour renvoyer le lien.', 'info');
+    el.disabled = true; try { await FBAuth.sendVerify(pv.idToken); toast(`Email de vérification renvoyé à ${pv.email}.`); } catch (e) { toast(e.message, 'error'); } el.disabled = false;
+  },
   'forgot-pw': () => {
+    if (FBAuth.on()) {
+      const em = ($('#l-email') || {}).value || '';
+      return openModal(`${modalHead('Mot de passe oublié')}<form class="modal-body" data-form="forgot" novalidate><p>Entrez votre email : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+        <div class="field"><label for="fg-email">Email <span class="req">*</span></label><input id="fg-email" name="email" type="email" autocapitalize="none" spellcheck="false" value="${esc(em.trim())}"></div>
+        <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button class="btn btn-primary" type="submit"><i class="fa-regular fa-envelope"></i>Envoyer le lien</button></div></form>`, { label: 'Mot de passe oublié' });
+    }
     const c = Store.data.settings.contact; const ph = normPhone(c.phone || c.whatsapp);
     openModal(`${modalHead('Mot de passe oublié')}<div class="modal-body"><p>Vos données GreenFlow sont enregistrées sur cet appareil : aucun email de récupération ne peut être envoyé.</p>
       <p><b>Solution :</b> contactez l'administrateur de GreenFlow. Dans <i>Administration → Utilisateurs</i>, il touche « Nouveau mot de passe » et vous donne un mot de passe provisoire, à changer ensuite dans votre profil.</p>
@@ -3093,6 +3118,7 @@ const Actions = {
   },
   'admin-reset-pw': async el => {
     const me = Auth.current(); const u = Store.user(el.dataset.id); if (!me || me.role !== 'admin' || !u || u.role === 'admin') return;
+    if (FBAuth.on()) { try { await FBAuth.sendReset(u.email); toast(`Lien de réinitialisation envoyé à ${u.email}.`); } catch (e) { toast(e.code === 'EMAIL_NOT_FOUND' ? "Ce compte n'est pas encore relié à son email : il doit se connecter une fois." : e.message, 'error'); } return; }
     const tmp = 'gf-' + Math.random().toString(36).slice(2, 8);
     u.salt = newSalt(); u.password = await hashPw(tmp, u.salt); Store.save();
     notify(u.id, 'Mot de passe réinitialisé', "L'administrateur vous a donné un mot de passe provisoire. Changez-le dans votre profil.", '#/dashboard/profile', 'fa-key');
@@ -3110,8 +3136,6 @@ const Actions = {
   // premier lancement
   'onb-live': () => openAdminSetup(false),
   'onb-back': () => { forceCloseModal(); openOnboarding(); },
-  'onb-demo': async () => { Store.data = await exampleData(); Store.save(); forceCloseModal(); toast('Exemples chargés. Ils sont marqués « Exemple ».'); UI.demoBarClosed = false; saveUI(); render(); },
-  'go-live': () => openAdminSetup(true),
 
   // produits & marketplace
   'open-product': el => openProductModal(el.dataset.id),
@@ -3305,6 +3329,8 @@ const Forms = {
   async login(f) {
     if (!await validate(f, { email: [V.req('Entrez votre email.'), V.email], password: [V.req('Entrez votre mot de passe.')] })) return;
     const res = await Auth.login(f.elements.email.value, f.elements.password.value);
+    const old = $('#verify-box'); if (old) old.remove();
+    if (res.verify) { f.insertAdjacentHTML('afterend', `<div class="notice info mt-2" id="verify-box"><i class="fa-regular fa-envelope"></i><p>${esc(res.error)}<br><button class="btn btn-outline btn-sm mt-1" data-action="resend-verify">Renvoyer l'email de vérification</button></p></div>`); return; }
     if (res.error) return setError(res.field === 'email' ? f.elements.email : f.elements.password, res.error);
     afterLogin(res.user);
   },
@@ -3313,10 +3339,23 @@ const Forms = {
     const rules = { name: [V.req('Entrez votre nom.'), V.len(2, 60)], email: [V.req('Entrez votre email.'), V.email, V.emailFree(null)], whatsapp: [role === 'producer' ? V.phone : V.phoneOpt], location: [V.req('Choisissez votre localisation.')], password: [V.req('Choisissez un mot de passe.'), V.len(8, 64)], password2: [V.req('Confirmez le mot de passe.'), V.same('password')], terms: [V.req('Vous devez accepter les conditions.')] };
     if (role === 'producer') { rules.farmName = [V.req('Entrez le nom de votre ferme.'), V.len(2, 60)]; Object.assign(rules, shopRules(f)); }
     if (!await validate(f, rules)) return;
+    let fbUser = null;
+    if (FBAuth.on()) {
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try { fbUser = await FBAuth.signUp(el.email.value.trim().toLowerCase(), el.password.value); }
+      catch (e) { btn.disabled = false; return setError(e.code === 'WEAK_PASSWORD' ? el.password : el.email, e.message); }
+      btn.disabled = false;
+    }
     const user = await Auth.createUser({ role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', location: el.location.value, farmName: role === 'producer' ? el.farmName.value.trim() : '' });
     if (role === 'producer') { readShopFields(f, user); Store.save(); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
+    if (fbUser) {
+      user.fbUid = fbUser.localId; user.fbVerified = false; Store.save();
+      UI.pendingVerify = { email: user.email, idToken: fbUser.idToken };
+      let sent = true; try { await FBAuth.sendVerify(fbUser.idToken); } catch (e) { sent = false; }
+      go('#/login'); setTimeout(() => openVerifyModal(user.email, sent), 150); return;
+    }
     Store.save(); Auth.setSession(user.id); Cart.mergeGuest(user.id);
     toast('Compte créé — bienvenue sur GreenFlow !');
     const next = SS.getItem('gf_after_login'); SS.removeItem('gf_after_login');
@@ -3342,7 +3381,7 @@ const Forms = {
     if (!await validate(f, rules)) return;
     const res = Orders.direct(u, p.id, Number(el.qty.value), pickup
       ? { delivery: 'pickup', date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value }
-      : { delivery: 'delivery', address: el.address.value.trim() || 'Position GPS partagée', lat: el.geoLat.value, lng: el.geoLng.value, transport: el.transport.value, date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value });
+      : { delivery: 'delivery', address: el.address.value.trim() || 'Position GPS partagée', lat: el.geoLat.value, lng: el.geoLng.value, date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value });
     if (res.error) return toast(res.error, 'error');
     closeModal(true); toast(pickup ? 'Commande envoyée au producteur !' : 'Demande de livraison envoyée au producteur !'); go('#/dashboard/orders');
   },
@@ -3392,7 +3431,7 @@ const Forms = {
     const rules = { phone: [V.req('Entrez un numéro de téléphone.'), V.phone], note: [V.len(0, 300)] };
     if (f.elements.delivery.value === 'delivery') rules.address = [V.req('Indiquez où livrer.'), V.len(5, 200)];
     if (!await validate(f, rules)) return;
-    const res = Orders.checkout(u, { delivery: f.elements.delivery.value, address: f.elements.delivery.value === 'delivery' ? f.elements.address.value.trim() : '', phone: normPhone(f.elements.phone.value), note: f.elements.note.value.trim(), transport: f.elements.delivery.value === 'delivery' ? f.elements.transport.value : '', payMethod: f.elements.payMethod.value });
+    const res = Orders.checkout(u, { delivery: f.elements.delivery.value, address: f.elements.delivery.value === 'delivery' ? f.elements.address.value.trim() : '', phone: normPhone(f.elements.phone.value), note: f.elements.note.value.trim(), payMethod: f.elements.payMethod.value });
     if (res.error) { toast(res.error, 'error'); render(); return; }
     toast(res.orders.length > 1 ? `${res.orders.length} commandes envoyées aux producteurs !` : 'Commande envoyée au producteur !');
     go('#/dashboard/orders');
@@ -3429,9 +3468,39 @@ const Forms = {
     if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); u.momo = normPhone(el.momo.value) || ''; u.om = normPhone(el.om.value) || ''; readShopFields(f, u); if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['completed', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
     Store.save(); toast('Profil enregistré.'); render();
   },
+  async forgot(f) {
+    if (!await validate(f, { email: [V.req('Entrez votre email.'), V.email] })) return;
+    const em = f.elements.email.value.trim().toLowerCase(); const b = f.querySelector('button[type=submit]'); b.disabled = true;
+    try { await FBAuth.sendReset(em); } catch (e) { b.disabled = false; if (e.code !== 'EMAIL_NOT_FOUND') return setError(f.elements.email, e.message); }
+    openModal(`${modalHead('Email envoyé')}<div class="modal-body"><p>Si un compte existe pour <b>${esc(em)}</b>, un lien pour choisir un nouveau mot de passe vient d'être envoyé. Pensez à regarder dans les spams.</p></div><div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Compris</button></div>`, { label: 'Email envoyé' });
+  },
+  async 'auth-settings'(f) {
+    const me = Auth.current(); if (!me || me.role !== 'admin') return;
+    const el = f.elements; const key = el.firebaseKey.value.trim();
+    if (!key) { Store.data.settings.auth = { firebaseKey: '' }; Store.save(); toast('Vérification par email désactivée.'); return render(); }
+    if (!await validate(f, { firebaseKey: [v => /^AIza[0-9A-Za-z_-]{30,}$/.test(v) ? null : 'La clé API Web Firebase commence par « AIza ».'], adminPw: [V.req('Entrez votre mot de passe administrateur.'), async v => await checkPw(me, v) ? null : 'Mot de passe incorrect.'] })) return;
+    const b = f.querySelector('button[type=submit]'); b.disabled = true;
+    try {
+      await FBAuth.test(key, me.email);
+      let s;
+      try { s = await FBAuth.call('signInWithPassword', { email: me.email, password: el.adminPw.value, returnSecureToken: true }, key); }
+      catch (e) { if (!['EMAIL_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS'].includes(e.code)) throw e; s = await FBAuth.call('signUp', { email: me.email, password: el.adminPw.value, returnSecureToken: true }, key); }
+      const ok = !!(((await FBAuth.call('lookup', { idToken: s.idToken }, key)).users || [])[0] || {}).emailVerified;
+      if (!ok) await FBAuth.call('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: s.idToken }, key);
+      me.fbUid = s.localId; me.fbVerified = ok;
+      Store.data.settings.auth = { firebaseKey: key }; Store.save();
+      toast(ok ? 'Vérification par email activée.' : `Activée. Vérifiez votre propre email : un lien a été envoyé à ${me.email}.`); render();
+    } catch (e) { b.disabled = false; setError(el.firebaseKey, e.message); }
+  },
   async password(f) {
     const u = Auth.current(); if (!u) return;
-    if (!await validate(f, { current: [V.req(), async v => (await hashPw(v, u.salt || '')) === u.password ? null : 'Mot de passe actuel incorrect.'], password: [V.req(), V.len(8, 64)], password2: [V.req(), V.same('password')] })) return;
+    if (FBAuth.on() && u.fbUid) {
+      if (!await validate(f, { current: [V.req()], password: [V.req(), V.len(8, 64)], password2: [V.req(), V.same('password')] })) return;
+      try { const s = await FBAuth.signIn(u.email, f.elements.current.value); await FBAuth.changePw(s.idToken, f.elements.password.value); }
+      catch (e) { return setError(f.elements.current, ['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(e.code) ? 'Mot de passe actuel incorrect.' : e.message); }
+      u.salt = newSalt(); u.password = await hashPw(f.elements.password.value, u.salt); Store.save(); f.reset(); return toast('Mot de passe mis à jour.');
+    }
+    if (!await validate(f, { current: [V.req(), async v => await checkPw(u, v) ? null : 'Mot de passe actuel incorrect.'], password: [V.req(), V.len(8, 64)], password2: [V.req(), V.same('password')] })) return;
     u.salt = newSalt(); u.password = await hashPw(f.elements.password.value, u.salt); Store.save(); f.reset(); toast('Mot de passe mis à jour.');
   },
   async 'become-producer'(f) {
@@ -3491,6 +3560,12 @@ document.addEventListener('change', e => {
   if (t.id === 'file-picker') { const target = UI.pickTarget; UI.pickTarget = null; if (t.files && t.files.length) handleFiles(t.files, target); return; }
   if (t.dataset.market) return;
   if (t.dataset.cartQty) { Cart.setQty(t.dataset.cartQty, t.value); render(); return; }
+  if (t.dataset.change === 'order-transport') {
+    const u = Auth.current(); const o = Store.order(t.dataset.id); if (!u || !o || o.producerId !== u.id) return;
+    o.transport = t.value; o.updatedAt = Date.now(); const dm = deliveryOf(t.value);
+    if (dm) notify(o.buyerId, 'Moyen de livraison choisi', `Votre commande n°${shortId(o.id)} sera livrée par ${dm.name.toLowerCase()}.`, '#/dashboard/orders', dm.icon);
+    Store.save(); toast(dm ? `Livraison par ${dm.name.toLowerCase()} : l'acheteur est prévenu.` : 'Moyen de livraison retiré.'); return;
+  }
   if (t.dataset.change === 'yn-toggle') { const fm = t.form; $$(`[data-show-if="${t.name}"]`, fm).forEach(x => x.classList.toggle('hidden', t.value !== 'yes')); return; }
   if (t.dataset.change === 'map-prev') { const fm = t.form; const box = fm && fm.querySelector('.map-prev'); if (box) box.innerHTML = gmapEmbed(placeQ(t.value, fm.elements.shopLat.value, fm.elements.shopLng.value), 180); return; }
   if (t.dataset.change === 'role-change') { const prod = t.value === 'producer'; $$('.producer-only').forEach(x => x.classList.toggle('hidden', !prod)); return; }
