@@ -1379,7 +1379,9 @@ const FBAuth = {
    « règles de sécurité » Firestore (FIRESTORE_RULES ci-dessous) et par la connexion.
    ========================================================================= */
 const CLOUD_CONFIG = { apiKey: '', projectId: '' }; // GF-CLOUD-CONFIG
-const SITE_EMAIL = 'greenflow3029@gmail.com'; // email public affiché sur la page Contact (vide = aucun email affiché)
+const SITE_EMAIL = 'greenflow3029@gmail.com';
+/* Toucher « Contact » ouvre l'application mail du téléphone, adressée à GreenFlow. */
+function contactMailto(subject = 'Contact GreenFlow') { return 'mailto:' + SITE_EMAIL + '?subject=' + encodeURIComponent(subject); } // email public affiché sur la page Contact (vide = aucun email affiché)
 
 const FIRESTORE_RULES = `rules_version = '2';
 service cloud.firestore {
@@ -2068,7 +2070,7 @@ function renderChrome() {
   </div>
   <div class="mobile-drawer"><nav aria-label="Menu mobile">
     ${links.map(l => `<a href="${l[1]}" class="${active(l[0])}"><i class="fa-solid ${l[3]}"></i>${l[2]}</a>`).join('')}
-    <a href="#/contact" class="${active('contact')}"><i class="fa-solid fa-envelope"></i>Contact & FAQ</a>
+    <a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Contact</a><a href="#/faq" class="${active('faq')}"><i class="fa-solid fa-circle-info"></i>FAQ</a>
     ${user ? `<a href="${dashLink}"><i class="fa-solid fa-gauge"></i>Tableau de bord</a><a href="#/" data-action="logout"><i class="fa-solid fa-arrow-right-from-bracket"></i>Se déconnecter</a>`
       : `<div class="row mt-2"><a href="#/login" class="btn btn-outline" style="flex:1">Connexion</a><a href="#/register" class="btn btn-primary" style="flex:1">S'inscrire</a></div>`}
   </nav></div>`;
@@ -2090,14 +2092,14 @@ function renderFooter() {
         ${socials.length ? `<div class="socials">${socials.map(x => `<a class="social-a" href="${esc(safeUrl(so[x[0]]))}" target="_blank" rel="noopener" aria-label="${x[2]}"><button tabindex="-1"><i class="fa-brands ${x[1]}"></i></button></a>`).join('')}</div>` : ''}
       </div>
       <div><h4>Plateforme</h4><ul><li><a href="#/market">Marketplace</a></li><li><a href="#/producers">Producteurs</a></li><li><a href="#/how">Comment ça marche</a></li><li><a href="#/ai">GreenFlow AI 2.0</a></li></ul></div>
-      <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
+      <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="${contactMailto()}">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
       <div><h4>Contact</h4><ul>
         ${c.address ? `<li><i class="fa-solid fa-location-dot"></i>&nbsp; ${esc(c.address)}</li>` : ''}
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
         ${isEmail(SITE_EMAIL) ? `<li><a href="mailto:${esc(SITE_EMAIL)}"><i class="fa-solid fa-envelope"></i>&nbsp; ${esc(SITE_EMAIL)}</a></li><li><a target="_blank" rel="noopener" href="${gmailLink(SITE_EMAIL, 'Contact GreenFlow')}"><b style="color:#EA4335">M</b>&nbsp; Écrire avec Gmail</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
-        <li><a href="#/contact"><i class="fa-solid fa-paper-plane"></i>&nbsp; Formulaire de contact</a></li></ul></div>
+        <li><a href="${contactMailto()}"><i class="fa-solid fa-paper-plane"></i>&nbsp; Écrire un email</a></li></ul></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Connecting Farmers. Empowering Agriculture.</span></div>
   </div>`;
@@ -2557,10 +2559,12 @@ function viewContact() {
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Contact</div><h1>Contactez-nous</h1><p>Nous sommes là pour aider producteurs et acheteurs.</p></div></div>
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad"><h2 class="card-title">Envoyer un message</h2>
+      <a class="btn btn-primary btn-block mb-2" href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Écrire à ${esc(SITE_EMAIL)}</a>
+      <p class="small muted">Ou utilisez le formulaire ci-dessous :</p>
       <form data-form="contact" novalidate><div class="form-grid">
-        <div class="field"><label for="c-name">Nom <span class="req">*</span></label><input id="c-name" name="name" value="${esc(u ? u.name : '')}" maxlength="60" autocomplete="name"></div>
-        <div class="field"><label for="c-email">Email <span class="req">*</span></label><input id="c-email" name="email" type="email" value="${esc(u ? u.email : '')}" autocomplete="email"></div>
-        <div class="field full"><label for="c-subject">Sujet <span class="req">*</span></label><select id="c-subject" name="subject"><option value="">Choisir un sujet</option><option>Acheter des produits</option><option>Vendre sur GreenFlow</option><option>Abonnements</option><option>Partenariat</option><option>Autre</option></select></div>
+        <div class="field"><label for="c-name">Nom <span class="req">*</span></label><input id="c-name" name="name" value="" maxlength="60" autocomplete="off"></div>
+        <div class="field"><label for="c-email">Email <span class="req">*</span></label><input id="c-email" name="email" type="email" value="" autocomplete="off"></div>
+        <div class="field full"><label for="c-subject">Sujet <span class="req">*</span></label><select id="c-subject" name="subject"><option value="">Choisir un sujet</option><option>Acheter des produits</option><option>Vendre sur GreenFlow</option><option>Partenariat</option><option>Autre</option></select></div>
         <div class="field full"><label for="c-msg">Message <span class="req">*</span></label><textarea id="c-msg" name="message" maxlength="1000" placeholder="Comment pouvons-nous vous aider ?"></textarea></div>
       </div><button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-paper-plane"></i>Envoyer</button>
       <p class="xs muted mt-1 mb-0">Votre message est transmis à l'équipe dans l'espace d'administration.</p></form></div>
