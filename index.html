@@ -810,6 +810,10 @@ img.illu.ci{width:20px;height:20px;vertical-align:-5px;margin-right:6px;display:
 .no-fa .fa-paper-plane{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13M22 2l-7 20-4-9-9-4z'/%3E%3C/svg%3E")}
 .no-fa .fa-envelope{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v14H3zM3 5l9 8 9-8'/%3E%3C/svg%3E")}
 .no-fa .fa-pen,.no-fa .fa-user-pen{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L20 8l-4-4L4 16zM14 6l4 4'/%3E%3C/svg%3E")}
+img.ci.photo-ic{border-radius:50%;object-fit:cover;width:22px;height:22px;vertical-align:-6px}
+.badge img.ci.photo-ic{width:18px;height:18px;vertical-align:-4px}
+.illus-tag{position:absolute;left:8px;bottom:8px;z-index:2;max-width:calc(100% - 16px);background:rgba(6,40,30,.62);color:#fff;font-size:10.5px;font-weight:600;line-height:1.3;padding:3px 8px;border-radius:999px;pointer-events:none;backdrop-filter:blur(4px)}
+.pd-img{position:relative}.photo-mosaic{position:relative}
 </style>
 </head>
 <body>
@@ -1183,17 +1187,31 @@ const ILLU = {
   photo: '<rect x="16" y="30" width="68" height="48" rx="10" fill="#10B981"/><rect x="36" y="22" width="22" height="12" rx="4" fill="#059669"/><circle cx="50" cy="54" r="15" fill="#ECFDF5"/><circle cx="50" cy="54" r="9" fill="#047857"/><circle cx="72" cy="40" r="3" fill="#ECFDF5"/>'
 };
 const ILLU_URI = {};
+/* Photos en ligne (Unsplash, libres de droits) : illustrent les catégories. Elles ne montrent jamais le produit réel d'un vendeur
+   et sont marquées « Photo d'illustration ». Si elles ne chargent pas (pas d'internet), le dessin intégré s'affiche. */
+const ONLINE_PHOTO = { fruits: '1571771894821-ce9b6c11b08e', legumes: '1546094096-0df4bcaaa337', cereales: '1551754655-cd27e38d2076', tubercules: '1518977676601-b53f82aba655', elevage: '1524024973431-2ad916746881', volaille: '1548550023-2bdb3c5beed7', poisson: '1544943910-4c1dc44aab44', transformes: '1474979266404-7eaacbcd87c5', basket: '1542838132-92c53300491e', field: '1464226184884-fa280b87c399', farm: '1500651230702-0e2d8a49d4ad' };
+function onlinePhoto(key, w = 800) { const id = ONLINE_PHOTO[key]; return id ? `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70` : ''; }
+/* Petite image ronde (filtres, badges) : photo en ligne, dessin en secours. */
+function pic(key, alt = '', cls = '') {
+  const op = onlinePhoto(key, 120);
+  if (!op) return illuImg(key, alt, cls);
+  return `<img class="illu photo-ic ${cls}" src="${op}" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'} loading="lazy" onerror="this.onerror=null;this.classList.remove('photo-ic');this.src=illu('${key}')">`;
+}
 function illu(key) { const k = ILLU[key] ? key : 'leaf'; return ILLU_URI[k] || (ILLU_URI[k] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + ILLU[k] + '</svg>')); }
 function illuImg(key, alt = '', cls = '') { return `<img class="illu ${cls}" src="${illu(key)}" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'}>`; }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function img(src, alt, emoji, cls = '') {
   if (src && String(src).startsWith('idb:')) return `<img src="${BLANK}" data-idb="${esc(src)}" alt="${esc(alt)}" class="${cls}" data-ill="${esc(emoji || 'leaf')}">`;
   const url = safeUrl(src);
-  if (!url) return `<div class="img-fallback ${cls}" role="img" aria-label="${esc(alt)}">${illuImg(emoji || 'leaf')}</div>`;
+  if (!url) {
+    const op = onlinePhoto(emoji);
+    if (op) return `<img src="${op}" alt="${esc(alt)} (photo d'illustration)" loading="lazy" class="${cls} illus" data-ill="${esc(emoji)}" onerror="imgFallback(this)">`;
+    return `<div class="img-fallback ${cls}" role="img" aria-label="${esc(alt)}">${illuImg(emoji || 'leaf')}</div>`;
+  }
   return `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" class="${cls}" data-ill="${esc(emoji || 'leaf')}" onerror="imgFallback(this)">`;
 }
 window.imgFallback = function (el) {
-  const d = document.createElement('div'); d.className = 'img-fallback ' + (el.className || '');
+  const d = document.createElement('div'); d.className = 'img-fallback ' + (el.className || '').replace(/\billus\b/, '');
   d.setAttribute('role', 'img'); d.setAttribute('aria-label', el.alt || 'image'); d.innerHTML = illuImg(el.dataset.ill || 'leaf'); el.replaceWith(d);
 };
 async function hydrateImages(root = document) {
@@ -2092,7 +2110,7 @@ function productCard(p) {
   return `
   <article class="pcard">
     <button class="pcard-img" data-action="open-product" data-id="${p.id}" aria-label="Voir ${esc(p.name)}">
-      ${img(cover(p), p.name, c.id)}
+      ${img(cover(p), p.name, c.id)}${cover(p) ? '' : '<span class="illus-tag">Photo d\'illustration</span>'}
       <span class="pcard-badges">${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.example ? '<span class="badge demo">Exemple</span>' : ''}${p.quantity <= 0 ? '<span class="badge red">Épuisé</span>' : freshBadge(p)}${n > 1 ? `<span class="badge"><i class="fa-regular fa-images"></i>${n}</span>` : ''}</span>
     </button>
     <button class="fav-btn ${fav ? 'on' : ''}" data-action="toggle-fav" data-id="${p.id}" aria-pressed="${fav}" aria-label="${fav ? 'Retirer des' : 'Ajouter aux'} favoris"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart"></i></button>
@@ -2217,7 +2235,7 @@ function viewHome() {
 
   <section class="section alt textured" id="about">
     <div class="container about-grid">
-      <div class="about-img">${emojiMosaic()}</div>
+      <div class="about-img">${img(onlinePhoto('farm'), 'Champs cultivés au Cameroun (photo d\'illustration)', 'field')}</div>
       <div>
         <span class="kicker">À propos de GreenFlow</span>
         <h2 style="font-size:clamp(24px,3vw,34px)">Conçu à Douala pour l'agriculture camerounaise</h2>
@@ -2275,8 +2293,8 @@ function viewMarket(r) {
     </div>
   </div></div>`;
 }
-function catListHtml(all) { const s = UI.market; return [{ id: 'all', name: 'Tous les produits', ill: 'basket' }, ...CATEGORIES].map(c => `<button class="${s.cat === c.id ? 'active' : ''}" data-action="market-cat" data-cat="${c.id}" aria-pressed="${s.cat === c.id}"><span>${illuImg(c.ill || c.id, '', 'ci')}${c.name}</span><span class="count">${c.id === 'all' ? all.length : all.filter(p => p.category === c.id).length}</span></button>`).join(''); }
-function catChipsHtml() { const s = UI.market; return [{ id: 'all', name: 'Tous', ill: 'basket' }, ...CATEGORIES].map(c => `<button class="chip ${s.cat === c.id ? 'active' : ''}" data-action="market-cat" data-cat="${c.id}">${illuImg(c.ill || c.id, '', 'ci')}${c.name}</button>`).join(''); }
+function catListHtml(all) { const s = UI.market; return [{ id: 'all', name: 'Tous les produits', ill: 'basket' }, ...CATEGORIES].map(c => `<button class="${s.cat === c.id ? 'active' : ''}" data-action="market-cat" data-cat="${c.id}" aria-pressed="${s.cat === c.id}"><span>${pic(c.ill || c.id, '', 'ci')}${c.name}</span><span class="count">${c.id === 'all' ? all.length : all.filter(p => p.category === c.id).length}</span></button>`).join(''); }
+function catChipsHtml() { const s = UI.market; return [{ id: 'all', name: 'Tous', ill: 'basket' }, ...CATEGORIES].map(c => `<button class="chip ${s.cat === c.id ? 'active' : ''}" data-action="market-cat" data-cat="${c.id}">${pic(c.ill || c.id, '', 'ci')}${c.name}</button>`).join(''); }
 function marketResultsHtml() {
   const s = UI.market; const list = filteredProducts(s);
   const pages = Math.max(1, Math.ceil(list.length / CONFIG.pageSize)); s.page = Math.min(Math.max(1, s.page), pages);
@@ -2331,12 +2349,12 @@ function openProductModal(id, countView = true, imgIndex = 0) {
   openModal(`${modalHead(esc(p.name))}
   <div class="modal-body"><div class="pd">
     <div>
-      <div class="pd-img">${img(imgs[cur], p.name, c.id)}</div>
+      <div class="pd-img">${img(imgs[cur], p.name, c.id)}${imgs.length ? '' : '<span class="illus-tag">Photo d\'illustration : le vendeur n\'a pas encore ajouté de photo</span>'}</div>
       ${imgs.length > 1 ? `<div class="gallery-thumbs">${imgs.map((s, i) => `<button class="${i === cur ? 'active' : ''}" data-action="pd-img" data-id="${p.id}" data-i="${i}" aria-label="Photo ${i + 1}">${img(s, p.name + ' ' + (i + 1), c.id)}</button>`).join('')}</div>` : ''}
       ${p.example ? '<p class="xs muted mt-1"><i class="fa-solid fa-flask"></i> Annonce d\'exemple.</p>' : ''}
     </div>
     <div>
-      <div class="row mb-1"><span class="badge green">${illuImg(c.id, '', 'ci')}${esc(c.name)}</span>${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.status !== 'active' ? '<span class="badge red">Masqué</span>' : ''}</div>
+      <div class="row mb-1"><span class="badge green">${pic(c.id, '', 'ci')}${esc(c.name)}</span>${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.status !== 'active' ? '<span class="badge red">Masqué</span>' : ''}</div>
       <h2>${esc(p.name)}</h2>
       <div class="price" style="font-size:26px">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
       <p class="muted mt-1" style="white-space:pre-wrap">${esc(p.description)}</p>
@@ -2433,12 +2451,13 @@ function openReportModal(id) {
 }
 
 /* Visuel d'accueil : les vraies photos publiées par les producteurs, sinon les catégories (pas de photo de banque d'images). */
+function photoMosaic() { return `<div class="photo-mosaic" role="img" aria-label="Produits agricoles (photos d'illustration)">${['legumes', 'fruits', 'poisson', 'tubercules'].map(k => `<a href="#/market?cat=${k}">${img('', catOf(k).name, k)}</a>`).join('')}<span class="illus-tag">Photos d'illustration</span></div>`; }
 function emojiMosaic() { return `<div class="emoji-mosaic" role="img" aria-label="Catégories de produits">${CATEGORIES.map(c => `<span>${illuImg(c.id)}</span>`).join('')}<span>${illuImg('basket')}</span></div>`; }
 function heroVisual() {
   const ph = Store.publicProducts().map(p => ({ p, src: cover(p) })).filter(x => x.src).slice(0, 4);
   if (ph.length >= 4) return `<div class="photo-mosaic">${ph.map(x => `<a href="#/market?p=${x.p.id}">${img(x.src, x.p.name, catOf(x.p.category).id)}</a>`).join('')}</div>`;
   if (ph.length) return `<a href="#/market?p=${ph[0].p.id}" style="display:block;height:100%">${img(ph[0].src, ph[0].p.name, catOf(ph[0].p.category).id)}</a>`;
-  return emojiMosaic();
+  return photoMosaic();
 }
 function openVerifyModal(email, sent = true) {
   openModal(`${modalHead('Vérifiez votre email')}<div class="modal-body"><p>${sent ? `Nous avons envoyé un lien de vérification à <b>${esc(email)}</b>.` : `Votre compte est créé, mais l'email de vérification n'a pas pu partir pour <b>${esc(email)}</b>.`}</p>
@@ -2484,7 +2503,7 @@ function viewProducerProfile(r) {
   const u = Store.user(r.param); if (!u || u.role !== 'producer' || u.status !== 'active') return viewNotFound();
   const s = producerStats(u.id); const me = Auth.current(); const following = me && (me.following || []).includes(u.id);
   const prods = Store.publicProducts().filter(p => p.producerId === u.id);
-  return `<div class="pcover">${u.cover ? img(u.cover, 'Couverture', 'field') : `<div class="img-fallback" role="img" aria-label="Couverture">${illuImg('field')}</div>`}${me && me.id === u.id ? '<a href="#/dashboard/profile" class="btn btn-white btn-sm cover-edit"><i class="fa-solid fa-camera"></i>Modifier</a>' : ''}</div>
+  return `<div class="pcover">${img(u.cover || '', 'Couverture', 'field')}${me && me.id === u.id ? '<a href="#/dashboard/profile" class="btn btn-white btn-sm cover-edit"><i class="fa-solid fa-camera"></i>Modifier</a>' : ''}</div>
   <div class="container">
     <div class="profile-head">${avatarHtml(u, 'lg')}
       <div style="flex:1;min-width:220px;padding-bottom:6px"><h1 style="font-size:28px;margin:0">${esc(u.farmName)}</h1>
@@ -3453,7 +3472,7 @@ function aiLocalReply(raw, hasImage) {
   if (has('comment', 'etape') && has('command', 'acheter', 'achat'))
     return out('<p>Commander se fait en 4 étapes :</p><ol style="padding-left:20px;margin:6px 0"><li>Trouvez un produit dans la <a href="#/market">marketplace</a>.</li><li>Choisissez la quantité et touchez <b>Ajouter au panier</b>.</li><li>Ouvrez le <a href="#/cart">panier</a> et confirmez (retrait ou livraison). Une commande est créée par producteur.</li><li>Le producteur accepte et prépare : suivez-la dans votre tableau de bord.</li></ol>', ['Comment fonctionne la livraison ?', 'Comment payer ?']);
   if (has('categorie', 'que vendez', 'quels produits', 'types de produit'))
-    return out(`<p>GreenFlow compte ${CATEGORIES.length} catégories :</p><ul>${CATEGORIES.map(c => `<li>${illuImg(c.id, '', 'ci')}<b>${c.name}</b> — ${c.desc} <span class="xs muted">(${all.filter(p => p.category === c.id).length} en stock)</span></li>`).join('')}</ul>`, ['Je cherche des légumes', 'Le poisson le moins cher']);
+    return out(`<p>GreenFlow compte ${CATEGORIES.length} catégories :</p><ul>${CATEGORIES.map(c => `<li>${pic(c.id, '', 'ci')}<b>${c.name}</b> — ${c.desc} <span class="xs muted">(${all.filter(p => p.category === c.id).length} en stock)</span></li>`).join('')}</ul>`, ['Je cherche des légumes', 'Le poisson le moins cher']);
   if (has('compte', 'connexion', 'mot de passe', 'inscri'))
     return out('<p>Vous pouvez <a href="#/register">créer un compte</a> acheteur ou producteur, puis vous <a href="#/login">connecter</a> à tout moment.</p>');
   const cheap = has('moins cher', 'pas cher', 'meilleur prix', 'comparer', 'cheap');
