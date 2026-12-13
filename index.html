@@ -713,6 +713,15 @@ pre.code{max-width:100%;white-space:pre}
 .quality-box ul{margin:6px 0;padding-left:18px}
 .quality-card{padding:14px;border:1.5px dashed #A7F3D0;border-radius:14px;background:#FAFFFC}
 .pay-box{margin-top:12px;padding:12px 14px;border-radius:14px;background:#FAFAF7;border:1px solid var(--border)}
+.wa-float{position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.22);z-index:44;transition:transform .15s}
+.wa-float:hover{transform:scale(1.06);color:#fff}.wa-float[hidden]{display:none}
+@media (max-width:900px){.wa-float{bottom:calc(78px + env(safe-area-inset-bottom));right:14px;width:52px;height:52px}}
+.plant-badge{white-space:nowrap}
+.ref-code{font-family:ui-monospace,monospace;font-size:20px;font-weight:800;letter-spacing:2px;padding:6px 12px;border:2px dashed var(--primary);border-radius:10px;color:var(--secondary)}
+.basket-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.basket-item{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:inherit}
+.basket-item .thumb{width:48px;height:48px;border-radius:10px;overflow:hidden;flex:none}.basket-item .thumb img{width:100%;height:100%;object-fit:cover}
+.basket-admin{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px}
 .pay-recap{margin-top:12px;padding:12px 14px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
 .pay-list{display:grid;gap:8px}
 .pay-logo{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:7px;color:#111;font-weight:900;font-size:11.5px;letter-spacing:.02em}
@@ -916,10 +925,37 @@ const TRANSITIONS = { pending: ['accepted', 'cancelled'], accepted: ['pickedup',
 const OLD_STATUS = { preparing: 'accepted', ready: 'accepted', completed: 'delivered' };
 /* Modèle GreenFlow : le client paie GreenFlow à la livraison, GreenFlow récupère chez le vendeur et livre.
    Commission prise sur la vente (payée par le vendeur) + frais de livraison (payés par le client). */
-const COMMERCE_DEFAULT = { commissionPct: 10, deliveryFee: 1000, freeFrom: 0, minOrder: 0, zone: 'Douala' };
+const COMMERCE_DEFAULT = { commissionPct: 10, deliveryFee: 1000, freeFrom: 10000, minOrder: 0, zone: 'Douala', zones: [], basket: { title: 'Panier de la semaine', items: [] }, v: 2 };
 function commerce() { const s = Store.data && Store.data.settings && Store.data.settings.commerce; return Object.assign({}, COMMERCE_DEFAULT, s || {}); }
-function deliveryFeeFor(subtotal) { const c = commerce(); return c.freeFrom > 0 && subtotal >= c.freeFrom ? 0 : c.deliveryFee; }
-function deliveryText() { const c = commerce(); return `Livraison ${c.deliveryFee ? fcfa(c.deliveryFee) : 'offerte'} à ${esc(c.zone || 'Douala')}${c.freeFrom > 0 && c.deliveryFee ? `, offerte dès ${fcfa(c.freeFrom)} d'achat` : ''}`; }
+/* Zones de livraison (facultatives) : chaque quartier ou groupe de quartiers a son prix. */
+function deliveryZones() { const z = commerce().zones; return Array.isArray(z) ? z.filter(x => x && x.name) : []; }
+function zoneOf(name) { return deliveryZones().find(x => x.name === name) || null; }
+/* Le filleul (inscrit avec un code de parrainage) a sa première livraison offerte. */
+function referralFirst(buyer) { return !!(buyer && buyer.referredBy && !Store.data.orders.some(o => o.buyerId === buyer.id && o.status !== 'cancelled')); }
+function deliveryQuote(sub, zoneName, buyer) {
+  const c = commerce(), z = zoneOf(zoneName), base = z ? z.fee : c.deliveryFee;
+  if (!base) return { fee: 0, base: 0, reason: '' };
+  if (c.freeFrom > 0 && sub >= c.freeFrom) return { fee: 0, base, reason: 'seuil' };
+  if (referralFirst(buyer)) return { fee: 0, base, reason: 'filleul' };
+  if (buyer && Number(buyer.freeDeliveries) > 0) return { fee: 0, base, reason: 'bonus' };
+  return { fee: base, base, reason: '' };
+}
+function deliveryFeeFor(sub, zoneName, buyer) { return deliveryQuote(sub, zoneName, buyer).fee; }
+const FREE_REASON = { seuil: 'offerte dès ' , filleul: 'offerte : 1re commande parrainée', bonus: 'offerte : récompense de parrainage' };
+function freeReasonText(r) { return r === 'seuil' ? `offerte (plus de ${fcfa(commerce().freeFrom)} d'achat)` : FREE_REASON[r] || 'offerte'; }
+/* Parrainage : chaque membre a un code ; le parrain gagne une livraison offerte quand son filleul reçoit sa 1re commande. */
+function refCode(u) { return u ? 'GF' + String(u.id).replace(/[^A-Za-z0-9]/g, '').slice(-5).toUpperCase() : ''; }
+function normRefCode(code) { return String(code || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'); }
+function userByRefCode(code) { const c = normRefCode(code); return c ? Store.data.users.find(u => u.role !== 'admin' && normRefCode(refCode(u)) === c) || null : null; }
+function refLink(u) { return location.href.split('#')[0] + '#/register?ref=' + refCode(u); }
+/* Badge « Plantation GreenFlow » : donné par l'administrateur aux producteurs de la plantation familiale. */
+function plantationBadge(u, small) { return u && u.plantation ? `<span class="badge green plant-badge" title="Produits de la plantation GreenFlow"><i class="fa-solid fa-leaf"></i>${small ? 'Plantation' : 'Plantation GreenFlow'}</span>` : ''; }
+/* Panier de la semaine, composé par l'administrateur. */
+function weeklyBasket() {
+  const b = commerce().basket || {}; const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ p: Store.product(i.productId), qty: clampInt(i.qty, 1, 1000) })).filter(i => i.p && i.p.status === 'active' && i.p.quantity > 0).map(i => ({ p: i.p, qty: Math.min(i.qty, i.p.quantity) }));
+  return { title: b.title || 'Panier de la semaine', items, total: items.reduce((s, i) => s + i.p.price * i.qty, 0) };
+}
+function deliveryText() { const c = commerce(), z = deliveryZones(); const min = z.length ? Math.min(...z.map(x => x.fee)) : c.deliveryFee; const price = z.length ? (min ? `dès ${fcfa(min)} (selon le quartier)` : 'offerte') : (c.deliveryFee ? fcfa(c.deliveryFee) : 'offerte'); return `Livraison ${price} à ${esc(c.zone || 'Douala')}${c.freeFrom > 0 && min ? `, offerte dès ${fcfa(c.freeFrom)} d'achat` : ''}`; }
 function orderFee(o) { return Number(o && o.deliveryFee) || 0; }
 function orderPct(o) { return o && o.commissionPct != null && o.commissionPct !== '' ? Number(o.commissionPct) : commerce().commissionPct; }
 function orderCommission(o) { return Math.round((Number(o.total) || 0) * orderPct(o) / 100); }
@@ -1255,7 +1291,10 @@ const Store = {
     d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
     d.settings.auth = Object.assign({ firebaseKey: '', projectId: '' }, d.settings.auth || {});
     const cm = Object.assign({}, COMMERCE_DEFAULT, d.settings.commerce || {});
+    if (!(cm.v >= 2)) { if (!Number(cm.freeFrom)) cm.freeFrom = COMMERCE_DEFAULT.freeFrom; cm.v = 2; }
     ['commissionPct', 'deliveryFee', 'freeFrom', 'minOrder'].forEach(k => { cm[k] = Math.max(0, Number(cm[k]) || 0); }); cm.commissionPct = Math.min(cm.commissionPct, 90);
+    cm.zones = (Array.isArray(cm.zones) ? cm.zones : []).filter(z => z && z.name).map(z => ({ name: String(z.name).slice(0, 60), fee: Math.max(0, Math.round(Number(z.fee) || 0)) })).slice(0, 30);
+    cm.basket = cm.basket && typeof cm.basket === 'object' ? cm.basket : {}; cm.basket = { title: String(cm.basket.title || 'Panier de la semaine').slice(0, 60), items: (Array.isArray(cm.basket.items) ? cm.basket.items : []).filter(i => i && i.productId).map(i => ({ productId: String(i.productId), qty: Math.max(1, Math.round(Number(i.qty) || 1)) })).slice(0, 20) };
     d.settings.commerce = cm;
     d.settings.contact.email = '';
     if (!['new', 'demo', 'live'].includes(d.mode)) d.mode = 'live';
@@ -1373,9 +1412,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if true;
       allow create: if isAdmin() || (signedIn() && uid == me()
-        && request.resource.data.role in ['buyer', 'producer'] && request.resource.data.status == 'active');
+        && request.resource.data.role in ['buyer', 'producer'] && request.resource.data.status == 'active'
+        && !request.resource.data.keys().hasAny(['plantation', 'freeDeliveries', 'refRewarded']));
       allow update: if isAdmin() || (signedIn() && uid == me()
-        && request.resource.data.role in ['buyer', 'producer'] && !changed().hasAny(['status']));
+        && request.resource.data.role in ['buyer', 'producer'] && !changed().hasAny(['status', 'plantation', 'refRewarded'])
+        && (!changed().hasAny(['freeDeliveries']) || request.resource.data.freeDeliveries < resource.data.freeDeliveries));
       allow delete: if isAdmin() || (signedIn() && uid == me());
     }
     match /private/{uid} {
@@ -1545,7 +1586,7 @@ const Cloud = {
   },
   /* ---- correspondance données locales <-> documents ---- */
   hashes(o) { const h = {}; Object.keys(o || {}).forEach(k => { if (o[k] !== undefined && typeof o[k] !== 'function') h[k] = hash53(stableStr(o[k])); }); return h; },
-  USER_PRIV: ['email', 'whatsapp', 'phone', 'location', 'momo', 'om', 'pickupAddress', 'shopAddress', 'shopHours', 'shopLat', 'shopLng', 'deliveryZones'],
+  USER_PRIV: ['email', 'whatsapp', 'phone', 'location', 'momo', 'om', 'pickupAddress', 'lastAddress', 'lastZone', 'referredBy', 'shopAddress', 'shopHours', 'shopLat', 'shopLng', 'deliveryZones'],
   ORDER_PRIV: ['address', 'phone', 'note', 'geoLat', 'geoLng'],
   privField(u, k) { return this.USER_PRIV.includes(k); },
   splitOrder(o) { const pub = {}, priv = { buyerId: o.buyerId }; Object.keys(o).forEach(k => { if (o[k] === undefined) return; if (this.ORDER_PRIV.includes(k)) priv[k] = o[k]; else pub[k] = o[k]; }); return { pub, priv }; },
@@ -1936,10 +1977,11 @@ const Orders = {
     }
     const sub = lines.reduce((s, l) => s + Store.product(l.productId).price * l.qty, 0);
     const c = commerce(); if (c.minOrder > 0 && sub < c.minOrder) return { error: `Commande minimum : ${fcfa(c.minOrder)} de produits.` };
-    const fee = deliveryFeeFor(sub), group = Store.newId('g');
+    const q = deliveryQuote(sub, details.zone, buyer), fee = q.fee, group = Store.newId('g');
+    if (q.reason === 'bonus') buyer.freeDeliveries = Math.max(0, (Number(buyer.freeDeliveries) || 0) - 1);
     const groups = {};
     lines.forEach(l => { const p = Store.product(l.productId); (groups[p.producerId] = groups[p.producerId] || []).push({ p, qty: l.qty }); });
-    const created = Object.entries(groups).map(([producerId, arr], i) => this.create(buyer, producerId, arr, Object.assign({}, details, { group, deliveryFee: i === 0 ? fee : 0 })));
+    const created = Object.entries(groups).map(([producerId, arr], i) => this.create(buyer, producerId, arr, Object.assign({}, details, { group, deliveryFee: i === 0 ? fee : 0, freeReason: i === 0 ? q.reason : '' })));
     Cart.clear(buyer.id); Store.save(); return { orders: created, toPay: sub + fee };
   },
   create(buyer, producerId, arr, details) {
@@ -1948,7 +1990,7 @@ const Orders = {
     arr.forEach(({ p, qty }) => { p.quantity -= qty; });
     const now = Date.now();
     const o = { id: Store.newId('o'), buyerId: buyer.id, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status: 'pending',
-      group: details.group || '', deliveryFee: Number(details.deliveryFee) || 0, commissionPct: commerce().commissionPct,
+      group: details.group || '', deliveryFee: Number(details.deliveryFee) || 0, commissionPct: commerce().commissionPct, zone: details.zone || '', freeReason: details.freeReason || '',
       address: details.address || '', phone: details.phone || '', note: details.note || '', wantedDate: details.date || '',
       payment: { method: 'cash', status: 'unpaid' }, payout: { status: 'unpaid' },
       buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'client' }] };
@@ -1966,7 +2008,9 @@ const Orders = {
     if (qty > p.quantity) return { error: `Il ne reste que ${p.quantity} ${p.unit}.` };
     const sub = p.price * qty, c = commerce();
     if (c.minOrder > 0 && sub < c.minOrder) return { error: `Commande minimum : ${fcfa(c.minOrder)} de produits.` };
-    const o = this.create(buyer, p.producerId, [{ p, qty }], Object.assign({}, details, { deliveryFee: deliveryFeeFor(sub) })); Store.save(); return { order: o };
+    const q = deliveryQuote(sub, details.zone, buyer);
+    if (q.reason === 'bonus') buyer.freeDeliveries = Math.max(0, (Number(buyer.freeDeliveries) || 0) - 1);
+    const o = this.create(buyer, p.producerId, [{ p, qty }], Object.assign({}, details, { deliveryFee: q.fee, freeReason: q.reason })); Store.save(); return { order: o };
   },
   /* Le vendeur confirme ou refuse ; GreenFlow (administrateur) récupère, livre et encaisse ; le client peut annuler tant que c'est en attente. */
   setStatus(orderId, status, actor) {
@@ -1979,7 +2023,9 @@ const Orders = {
       if (isBuyer && !isProducer && status !== 'cancelled') return { error: "Le client peut seulement annuler une commande en attente." };
     }
     if (status === 'cancelled') o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.quantity += i.qty; });
-    if (status === 'delivered') { o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.sold = (p.sold || 0) + i.qty; }); o.payment = { method: 'cash', status: 'confirmed', at: Date.now() }; }
+    if (status === 'delivered') { o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.sold = (p.sold || 0) + i.qty; }); o.payment = { method: 'cash', status: 'confirmed', at: Date.now() };
+      const b = Store.user(o.buyerId);
+      if (b && b.referredBy && !b.refRewarded) { b.refRewarded = true; const par = Store.user(b.referredBy); if (par && par.id !== b.id) { par.freeDeliveries = (Number(par.freeDeliveries) || 0) + 1; notify(par.id, 'Parrainage récompensé', `${b.name} a reçu sa première commande : votre prochaine livraison est offerte !`, '#/dashboard/profile', 'fa-coins'); } } }
     o.status = status; o.updatedAt = Date.now();
     const by = isAdmin ? 'GreenFlow' : isProducer ? 'vendeur' : 'client';
     o.history.push({ status, at: o.updatedAt, by });
@@ -2052,8 +2098,15 @@ function render() {
   const pid = r.query.get('p'); if (r.name === 'market' && pid && Store.product(pid)) setTimeout(() => openProductModal(pid), 0);
 }
 
+function renderWaFloat(r) {
+  const n = normPhone(((Store.data.settings || {}).contact || {}).whatsapp || ''); let a = $('#wa-float');
+  if (!a) { a = document.createElement('a'); a.id = 'wa-float'; a.className = 'wa-float'; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', 'Écrire à GreenFlow sur WhatsApp');
+    a.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2 .7 2.8.6.4-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
+    document.body.appendChild(a); }
+  a.href = n ? waLink(n, 'Bonjour GreenFlow, ') : '#'; a.hidden = !n || r.name === 'ai' || r.name === 'admin';
+}
 function renderChrome() {
-  const user = Auth.current(); const r = parseHash();
+  const user = Auth.current(); const r = parseHash(); renderWaFloat(r);
   const links = [['home', '#/', 'Accueil', 'fa-house'], ['market', '#/market', 'Marketplace', 'fa-store'], ['producers', '#/producers', 'Producteurs', 'fa-tractor'],
     ['how', '#/how', 'Comment ça marche', 'fa-route'], ['about', '#/about', 'À propos', 'fa-circle-info'], ['ai', '#/ai', 'GreenFlow AI', 'fa-robot']];
   const active = n => r.name === n ? 'active' : '';
@@ -2143,7 +2196,7 @@ function productCard(p) {
       <div class="price">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
       <div class="row xs muted" style="gap:10px;margin:4px 0 2px">${(() => { const r = ratingOf(p.id); return r.n ? stars(r.avg, r.n) : ''; })()}<span><i class="fa-solid fa-thumbs-up"></i> ${(p.likes || []).length}</span><span><i class="fa-regular fa-comment"></i> ${productReviews(p.id).length}</span></div>
       <div class="pmeta">
-        <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}</span>
+        <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}${pr && pr.plantation ? ' ' + plantationBadge(pr, true) : ''}</span>
         <span><i class="fa-solid fa-boxes-stacked"></i>${num(p.quantity)} ${esc(p.unit)} disponible(s)</span>
       </div>
       <div class="pcard-actions">
@@ -2193,6 +2246,11 @@ function viewHome() {
       <div class="cat-strip">${CATEGORIES.map(c => `<a class="cat-tile photo" href="#/market?cat=${c.id}">${img(c.photo, c.name, c.id)}<span class="lbl">${c.name}<small>${plural(pubs.filter(p => p.category === c.id).length, 'produit', 'produits')}</small></span></a>`).join('')}</div>
     </div>
   </section>
+
+  ${homeBasketHtml()}
+  ${(() => { const pl = Store.publicProducts().filter(p => { const u = Store.user(p.producerId); return u && u.plantation; }).slice(0, 4); return pl.length ? `<section class="section tight"><div class="container">
+      <div class="section-head"><div><span class="kicker"><i class="fa-solid fa-leaf"></i> Plantation GreenFlow</span><h2>De notre plantation</h2><p>Produits de la plantation familiale GreenFlow, récoltés et livrés par notre équipe.</p></div></div>
+      <div class="grid-products">${pl.map(productCard).join('')}</div></div></section>` : ''; })()}
 
   <section class="section tight">
     <div class="container">
@@ -2382,7 +2440,7 @@ function openProductModal(id, countView = true, imgIndex = 0) {
         <dt>Disponible</dt><dd>${p.quantity > 0 ? `<span class="badge green">${num(p.quantity)} ${esc(p.unit)} en stock</span>` : '<span class="badge red">Rupture de stock</span>'}</dd>
         <dt>Conservation</dt><dd>${esc(storageOf(p.storage).name)}</dd><dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>
       </dl>
-      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b><br><span class="small muted">${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
+      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b> ${plantationBadge(pr)}<br><span class="small muted">${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
       ${greenflowDeliveryBox()}
       ${own ? `<div class="row mt-2"><a class="btn btn-primary" href="#/dashboard/product-form?id=${p.id}"><i class="fa-solid fa-pen"></i>Modifier le produit</a></div>` : `
       <div class="row mt-2"><div class="qty" role="group" aria-label="Quantité">
@@ -2425,20 +2483,32 @@ function reviewsHtml(p, user) {
     <div class="mt-2">${list.map(c => { const a = Store.user(c.userId); return `<div class="review"><div class="row between"><span class="row" style="gap:8px">${avatarHtml(a)}<span><b class="small">${esc(c.userName)}</b>${c.userId === p.producerId ? ' <span class="badge green">Producteur</span>' : ''}<br><span class="xs muted">${timeAgo(c.at)}</span></span></span>${c.rating ? stars(c.rating) : ''}</div>
       <p class="small mt-1 mb-0" style="white-space:pre-wrap">${esc(c.text)}</p>${user && (user.id === c.userId || user.role === 'admin') ? `<button class="btn btn-ghost btn-xs mt-1" data-action="delete-review" data-id="${c.id}" data-pid="${p.id}"><i class="fa-regular fa-trash-can"></i>Supprimer</button>` : ''}</div>`; }).join('') || '<p class="small muted">Soyez le premier à donner votre avis.</p>'}</div></div>`;
 }
+/* Panier de la semaine (page d'accueil). */
+function homeBasketHtml() {
+  const b = weeklyBasket(); if (!b.items.length) return '';
+  const q = deliveryQuote(b.total, '', null);
+  return `<section class="section tight"><div class="container"><div class="card card-pad basket-week">
+    <div class="section-head" style="margin-bottom:10px"><div><span class="kicker"><i class="fa-solid fa-basket-shopping"></i> Chaque semaine</span><h2>${esc(b.title)}</h2><p>Une sélection prête à commander en un geste.</p></div></div>
+    <div class="basket-items">${b.items.map(i => `<button class="basket-item" data-action="open-product" data-id="${i.p.id}"><span class="thumb">${img(cover(i.p), i.p.name, catOf(i.p.category).id)}</span><span style="min-width:0;text-align:left"><b class="small">${esc(i.p.name)}</b><br><span class="xs muted">${i.qty} ${esc(i.p.unit)} · ${fcfa(i.p.price * i.qty)}</span></span></button>`).join('')}</div>
+    <div class="row between mt-2" style="align-items:center"><span><b style="font-size:20px;color:var(--secondary)">${fcfa(b.total)}</b><br><span class="xs muted">${q.fee ? '+ livraison ' + fcfa(q.fee) : 'Livraison offerte'}</span></span><button class="btn btn-primary" data-action="add-basket"><i class="fa-solid fa-cart-plus"></i>Ajouter tout au panier</button></div>
+  </div></div></section>`;
+}
 /* Livraison GreenFlow : affichée sur la fiche produit. */
 function greenflowDeliveryBox() {
   return `<div class="shop-box"><div class="shop-info"><span class="si-ic"><i class="fa-solid fa-truck-fast"></i></span><div class="si-tx"><b>Livré par GreenFlow</b><br><span class="small">${deliveryText()}.</span><br><span class="xs muted">Nous récupérons les produits chez le vendeur et vous les livrons. Paiement à la livraison, en espèces.</span></div></div></div>`;
 }
 /* Récapitulatif : produits + livraison = à payer à la livraison. */
-function payRecapHtml(sub, id = '') {
-  const fee = deliveryFeeFor(sub);
+function payRecapHtml(sub, id = '', zone = '', buyer = null) {
+  const q = deliveryQuote(sub, zone, buyer), fee = q.fee, c = commerce(), needZone = deliveryZones().length && !zoneOf(zone);
   return `<div class="pay-recap" ${id ? `id="${id}"` : ''}><div class="row between small"><span>Produits</span><span>${fcfa(sub)}</span></div>
-    <div class="row between small mt-1"><span>Livraison GreenFlow</span><span>${fee ? fcfa(fee) : '<b style="color:var(--primary)">Offerte</b>'}</span></div>
-    <div class="row between mt-1" style="font-size:18px;font-weight:800;border-top:1px solid var(--border);padding-top:10px"><span>À payer à la livraison</span><span style="color:var(--secondary)">${fcfa(sub + fee)}</span></div></div>`;
+    <div class="row between small mt-1"><span>Livraison GreenFlow${zoneOf(zone) ? ' (' + esc(zone) + ')' : ''}</span><span>${needZone && !q.reason ? '<span class="muted">choisissez le quartier</span>' : fee ? fcfa(fee) : `<b style="color:var(--primary)">${q.base ? 'Offerte' : 'Gratuite'}</b>`}</span></div>
+    ${q.reason ? `<p class="xs mb-0" style="color:var(--primary)"><i class="fa-solid fa-circle-check"></i> Livraison ${freeReasonText(q.reason)}</p>` : fee && c.freeFrom > sub ? `<p class="xs muted mb-0"><i class="fa-solid fa-truck-fast"></i> Plus que <b>${fcfa(c.freeFrom - sub)}</b> pour la livraison offerte.</p>` : ''}
+    <div class="row between mt-1" style="font-size:18px;font-weight:800;border-top:1px solid var(--border);padding-top:10px"><span>À payer à la livraison</span><span style="color:var(--secondary)">${needZone && !q.reason ? `${fcfa(sub)} <small class="muted" style="font-size:13px;font-weight:600">+ livraison</small>` : fcfa(sub + fee)}</span></div></div>`;
 }
 function deliveryFormFields(user, p) {
   const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
-  return `<div class="field full"><label for="${p}-addr">Où livrer ? <span class="req">*</span></label><textarea id="${p}-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie)">${esc(user.lastAddress || '')}</textarea></div>
+  const zones = deliveryZones();
+  return `${zones.length ? `<div class="field full"><label for="${p}-zone">Quartier <span class="req">*</span></label><select id="${p}-zone" name="zone" data-change="zone-recap"><option value="">Choisir votre quartier</option>${zones.map(z => `<option value="${esc(z.name)}" ${user.lastZone === z.name ? 'selected' : ''}>${esc(z.name)} — ${z.fee ? fcfa(z.fee) : 'livraison offerte'}</option>`).join('')}</select></div>` : ''}<div class="field full"><label for="${p}-addr">Où livrer ? <span class="req">*</span></label><textarea id="${p}-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie)">${esc(user.lastAddress || '')}</textarea></div>
       <div class="field"><label for="${p}-phone">Votre téléphone <span class="req">*</span></label><input id="${p}-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"><p class="help">Le livreur GreenFlow vous appelle en arrivant.</p></div>
       <div class="field"><label for="${p}-date">Date souhaitée</label><input id="${p}-date" name="date" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${tomorrow}"></div>
       <div class="field full"><label for="${p}-note">Instructions pour le livreur</label><textarea id="${p}-note" name="note" maxlength="300" style="min-height:60px" placeholder="Facultatif (ex. appelez-moi en arrivant, portail bleu)"></textarea></div>`;
@@ -2458,7 +2528,7 @@ function openDeliveryModal(id, qty = 1) {
       <div class="field"><label for="dl-qty">Quantité (${esc(p.unit)}) <span class="req">*</span></label><input id="dl-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}" data-change="dl-total" data-price="${p.price}"></div>
       ${deliveryFormFields(user, 'dl')}
     </div>
-    ${payRecapHtml(p.price * qty, 'dl-recap')}
+    ${payRecapHtml(p.price * qty, 'dl-recap', user.lastZone, user)}
     ${c.minOrder > 0 ? `<p class="xs muted mt-1">Commande minimum : ${fcfa(c.minOrder)} de produits.</p>` : ''}
     <p class="xs muted mt-1"><i class="fa-solid fa-coins"></i> Vous payez <b>à la livraison</b>, en espèces, au livreur GreenFlow. Le paiement Mobile Money en ligne arrivera bientôt.</p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i>Confirmer la commande</button></div>
@@ -2514,7 +2584,7 @@ function viewProducers() {
   <div class="container section tight">
     <form class="toolbar" data-form="producer-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label for="pr-search" class="sr-only">Rechercher un producteur</label><input id="pr-search" name="q" class="input" type="search" placeholder="Nom de la ferme" value="${esc(UI.producersQ)}"></div><button class="btn btn-primary" type="submit">Rechercher</button></form>
     ${list.length ? `<div class="producer-cards">${list.map(({ u, s }) => `<div class="card card-pad">
-      <div class="row" style="flex-wrap:nowrap">${avatarHtml(u, 'md')}<div style="min-width:0"><b>${esc(u.farmName)}</b> ${isSpark(u) ? '<span class="badge spark">Spark</span>' : ''}${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">Membre depuis ${fmtDate(u.createdAt)}</span></div></div>
+      <div class="row" style="flex-wrap:nowrap">${avatarHtml(u, 'md')}<div style="min-width:0"><b>${esc(u.farmName)}</b> ${plantationBadge(u)}${isSpark(u) ? '<span class="badge spark">Spark</span>' : ''}${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">Membre depuis ${fmtDate(u.createdAt)}</span></div></div>
       ${u.bio ? `<p class="small muted mt-2">${esc(u.bio)}</p>` : ''}
       <div class="row small muted mb-2"><span><b style="color:var(--text)">${s.products}</b> produits</span>·<span><b style="color:var(--text)">${s.followers}</b> abonnés</span>·<span><b style="color:var(--text)">${s.completed}</b> ventes</span></div>
       <div class="row" style="flex-wrap:nowrap"><a href="#/producer/${u.id}" class="btn btn-outline btn-sm" style="flex:1">Voir le profil</a>${followBtn(u, 'btn-sm')}</div></div>`).join('')}</div>` : emptyState('fa-tractor', 'Aucun producteur trouvé', UI.producersQ ? 'Essayez une autre recherche.' : 'Les producteurs inscrits apparaîtront ici.', '<a href="#/register?role=producer" class="btn btn-primary">Devenir producteur</a>')}
@@ -2533,7 +2603,7 @@ function viewProducerProfile(r) {
   <div class="container">
     <div class="profile-head">${avatarHtml(u, 'lg')}
       <div style="flex:1;min-width:220px;padding-bottom:6px"><h1 style="font-size:28px;margin:0">${esc(u.farmName)}</h1>
-        <span class="muted">Membre depuis ${fmtDate(u.createdAt)}</span> ${u.example ? '<span class="badge demo">Exemple</span>' : ''}</div>
+        <span class="muted">Membre depuis ${fmtDate(u.createdAt)}</span> ${plantationBadge(u)} ${u.example ? '<span class="badge demo">Exemple</span>' : ''}</div>
       <div class="row" style="padding-bottom:6px">
         ${followBtn(u)}
       </div></div>
@@ -2572,6 +2642,8 @@ const FAQ = [
   ['Comment passer une commande ?', "Ajoutez des produits au panier, indiquez où livrer et confirmez. Le vendeur confirme que les produits sont prêts, GreenFlow les récupère chez lui et vous les livre. Vous suivez chaque étape dans votre tableau de bord."],
   ['Comment se passe le paiement ?', "Vous payez GreenFlow à la livraison, en espèces, après avoir vu vos produits. Le prix affiché comprend les produits ; la livraison s'ajoute selon le tarif indiqué. Le paiement Mobile Money en ligne arrivera bientôt."],
   ['Comment le vendeur est-il payé ?', "Après la livraison, GreenFlow paie le vendeur : le montant de la vente moins la commission GreenFlow. Le vendeur voit chaque montant dans « Historique des ventes »."],
+  ['Comment avoir la livraison offerte ?', "La livraison est offerte dès que vos produits atteignent le montant indiqué dans le panier. Elle est aussi offerte pour votre première commande si un ami vous a invité avec son code de parrainage."],
+  ['Comment marche le parrainage ?', "Dans votre Profil, copiez votre code ou envoyez votre lien par WhatsApp. Votre ami s'inscrit avec ce code : sa première livraison est offerte. Quand il a reçu sa première commande, votre prochaine livraison est offerte aussi."],
   ['Comment devenir vendeur ?', 'Créez un compte « Producteur », ou utilisez « Devenir producteur » depuis votre profil acheteur. Vous pourrez ensuite publier vos produits avec photos.'],
   ['Comment ajouter des photos à mes produits ?', 'Dans « Ajouter un produit », touchez « Ajouter des photos » : vous pouvez prendre une photo avec le téléphone ou choisir dans la galerie (5 photos maximum). Elles sont compressées automatiquement.'],
   ['Mes données sont-elles en sécurité ?', "La connexion se fait par email vérifié. Votre adresse et votre téléphone ne sont visibles que par vous et l'équipe GreenFlow : le vendeur ne les voit pas. De même, l'adresse et le téléphone du vendeur ne sont pas montrés aux clients."],
@@ -2635,6 +2707,7 @@ function viewRegister(r) {
       <div class="field"><label for="r-email">Email <span class="req">*</span></label><input id="r-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label for="r-phone">Numéro de téléphone <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Visible seulement par l'équipe GreenFlow.</p></div>
       <div class="producer-only ${role === 'producer' ? '' : 'hidden'}"><div class="form-grid">${pickupFieldsHtml(null, 'r')}</div></div>
+      <div class="field"><label for="r-ref">Code de parrainage</label><input id="r-ref" name="ref" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facultatif (ex. GF4K2P9)" value="${esc((r && r.query && r.query.get('ref')) || '')}"><p class="help">Un ami vous a invité ? Votre première livraison est offerte.</p></div>
       ${pwField('r-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
       ${pwField('r-pw2', 'password2', 'Confirmer le mot de passe', 'new-password')}
       <div class="field"><label class="check"><input type="checkbox" name="terms"> J'accepte les conditions d'utilisation de GreenFlow.</label></div>
@@ -2669,7 +2742,7 @@ function viewCart() {
       <h2 class="card-title">Récapitulatif</h2>
       <div class="row between small"><span>Articles</span><span>${valid.length}</span></div>
       <div class="row between small mt-1 mb-2"><span>Vendeurs</span><span>${Object.keys(groups).length}</span></div>
-      ${payRecapHtml(total)}
+      ${payRecapHtml(total, 'co-recap', user ? user.lastZone : '', user)}
       ${commerce().minOrder > 0 && total < commerce().minOrder ? `<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Commande minimum : <b>${fcfa(commerce().minOrder)}</b> de produits. Ajoutez encore ${fcfa(commerce().minOrder - total)}.</p></div>` : ''}
       ${!user ? `<div class="notice info mt-2"><i class="fa-solid fa-circle-info"></i><p>Connectez-vous ou créez un compte pour confirmer. Votre panier est conservé.</p></div><a href="#/login" class="btn btn-primary btn-block mt-2" data-action="login-for-checkout">Se connecter pour commander</a>`
       : user.role === 'admin' ? '<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Le compte administrateur ne passe pas de commandes : utilisez un compte client.</p></div>' : `
@@ -2728,7 +2801,7 @@ function orderActions(o, user) {
 function deliveryLine(o, persp) {
   const when = o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : '';
   if (persp === 'producer') return `<i class="fa-solid fa-truck-fast"></i> GreenFlow vient récupérer les produits chez vous, puis les livre au client${when}`;
-  return `<i class="fa-solid fa-truck-fast"></i> Livraison GreenFlow${o.address ? ' : ' + esc(o.address) : ''}${when}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}`;
+  return `<i class="fa-solid fa-truck-fast"></i> Livraison GreenFlow${o.zone ? ' · ' + esc(o.zone) : ''}${o.address ? ' : ' + esc(o.address) : ''}${when}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}`;
 }
 /* Argent de la commande, vu par le client, le vendeur ou GreenFlow. */
 function moneyBlock(o, persp) {
@@ -2736,12 +2809,12 @@ function moneyBlock(o, persp) {
   const line = (l, v, strong) => `<div class="row between small ${strong ? 'mt-1' : ''}" ${strong ? 'style="font-weight:800;font-size:15px"' : ''}><span>${l}</span><span>${v}</span></div>`;
   if (o.status === 'cancelled') return `<div class="pay-box"><span class="small">Commande annulée : rien à payer.</span></div>`;
   if (persp === 'buyer') return `<div class="pay-box"><div class="row between"><span class="small"><b><i class="fa-solid fa-coins"></i> Paiement à la livraison</b></span>${paid ? '<span class="badge green"><i class="fa-solid fa-circle-check"></i>Payé</span>' : '<span class="badge amber">À payer au livreur</span>'}</div>
-    ${line('Produits', fcfa(o.total))}${line('Livraison', orderFee(o) ? fcfa(orderFee(o)) : (o.group ? 'Comprise' : 'Offerte'))}${line(paid ? 'Payé' : 'À payer', fcfa(orderToPay(o)), true)}</div>`;
+    ${line('Produits', fcfa(o.total))}${line('Livraison', orderFee(o) ? fcfa(orderFee(o)) : o.freeReason ? freeReasonText(o.freeReason) : (o.group ? 'Comprise' : 'Offerte'))}${line(paid ? 'Payé' : 'À payer', fcfa(orderToPay(o)), true)}</div>`;
   const payBadge = payout ? `<span class="badge green"><i class="fa-solid fa-circle-check"></i>Payé${o.payout.at ? ' le ' + fmtDate(o.payout.at) : ''}</span>` : o.status === 'delivered' ? '<span class="badge amber">À payer au vendeur</span>' : '<span class="badge">Après la livraison</span>';
   if (persp === 'producer') return `<div class="pay-box"><div class="row between"><span class="small"><b><i class="fa-solid fa-coins"></i> Votre paiement par GreenFlow</b></span>${payBadge.replace('À payer au vendeur', 'À recevoir')}</div>
     ${line('Vente', fcfa(o.total))}${line(`Commission GreenFlow (${orderPct(o)} %)`, '− ' + fcfa(orderCommission(o)))}${line('Vous recevez', fcfa(sellerNet(o)), true)}</div>`;
   return `<div class="pay-box"><div class="row between"><span class="small"><b>Argent</b></span>${paid ? '<span class="badge green">Encaissé</span>' : '<span class="badge amber">À encaisser</span>'} ${payBadge}</div>
-    ${line('Le client paie (produits + livraison)', fcfa(orderToPay(o)))}${line('Le vendeur reçoit', fcfa(sellerNet(o)))}${line(`Votre gain (commission ${orderPct(o)} % + livraison)`, fcfa(orderCommission(o) + orderFee(o)), true)}</div>`;
+    ${line('Le client paie (produits + livraison)', fcfa(orderToPay(o)))}${line('Le vendeur reçoit', fcfa(sellerNet(o)))}${line(`Votre gain (commission ${orderPct(o)} % + livraison)`, fcfa(orderCommission(o) + orderFee(o)), true)}${o.freeReason ? `<p class="xs muted mb-0 mt-1">Livraison ${freeReasonText(o.freeReason)}.</p>` : ''}</div>`;
 }
 /* Adresses et téléphones : seulement pour GreenFlow. */
 function adminContactBlock(o) {
@@ -2899,6 +2972,16 @@ function qualityCardHtml() {
     ${q ? `<div class="mt-2">${qualityHtml(q)}</div>` : ''}`;
 }
 
+function referralCardHtml(user) {
+  if (!user || user.role === 'admin') return '';
+  const code = refCode(user), link = refLink(user), n = Store.data.users.filter(u => u.referredBy === user.id).length, free = Number(user.freeDeliveries) || 0;
+  const msg = `Je commande mes produits frais sur GreenFlow, livrés chez moi à Douala. Inscris-toi avec mon code ${code} : ta première livraison est offerte ! ${link}`;
+  return `<div class="card card-pad mb-2"><div class="card-title"><span><i class="fa-solid fa-user-plus" style="color:var(--primary)"></i> Parrainage</span>${free ? `<span class="badge green">${plural(free, 'livraison offerte', 'livraisons offertes')}</span>` : ''}</div>
+    <p class="small muted">Invitez vos amis : leur première livraison est offerte. Quand un ami a reçu sa première commande, <b>votre prochaine livraison est offerte</b>.</p>
+    <div class="row" style="gap:8px;align-items:center"><span class="ref-code">${code}</span><button class="btn btn-outline btn-sm" data-action="copy-text" data-text="${esc(code)}"><i class="fa-regular fa-copy"></i>Copier</button></div>
+    <a class="btn btn-primary btn-block mt-2" style="background:#25D366;border-color:#25D366" target="_blank" rel="noopener" href="${esc(waLink('', msg))}"><i class="fa-solid fa-paper-plane"></i>Inviter sur WhatsApp</a>
+    ${n ? `<p class="xs muted mt-1 mb-0">${plural(n, 'ami inscrit', 'amis inscrits')} avec votre code.</p>` : ''}</div>`;
+}
 function profileView(user) {
   const isProd = user.role === 'producer';
   return dashTitle('Profil', 'Gérez vos informations et vos photos.') + `
@@ -2918,6 +3001,7 @@ function profileView(user) {
       ${isProd ? `<div class="field full"><label for="pp-bio">Présentation de la ferme</label><textarea id="pp-bio" name="bio" maxlength="600">${esc(user.bio || '')}</textarea></div>` : ''}
     </div><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i>Enregistrer</button></form>
   </div><div>
+    ${referralCardHtml(user)}
     <div class="card card-pad"><div class="card-title">Mot de passe</div><form data-form="password" novalidate>
       ${pwField('pw-cur', 'current', 'Mot de passe actuel', 'current-password')}${pwField('pw-new', 'password', 'Nouveau mot de passe (8 min.)', 'new-password')}${pwField('pw-new2', 'password2', 'Confirmer', 'new-password')}
       <button class="btn btn-outline btn-block" type="submit">Mettre à jour</button></form></div>
@@ -2966,6 +3050,16 @@ function buyerDashboard(r, user) {
 }
 
 /* ---------- ADMINISTRATION ---------- */
+function basketFormHtml() {
+  const b = commerce().basket || { items: [] }; const qOf = id => ((b.items || []).find(i => i.productId === id) || {}).qty || 0;
+  const prods = Store.data.products.filter(p => p.status === 'active').sort((a, b2) => (qOf(b2.id) > 0) - (qOf(a.id) > 0) || a.name.localeCompare(b2.name));
+  return `<form class="card card-pad mb-2" data-form="basket-settings" novalidate>
+    <div class="card-title"><span><i class="fa-solid fa-basket-shopping" style="color:var(--primary)"></i> Panier de la semaine</span></div>
+    <p class="small muted">Choisissez les produits et les quantités. Le panier s'affiche sur la page d'accueil avec un bouton « Ajouter tout au panier ». Mettez 0 pour retirer un produit.</p>
+    <div class="field"><label for="bk-title">Titre</label><input id="bk-title" name="title" maxlength="60" value="${esc(b.title || 'Panier de la semaine')}"></div>
+    ${prods.length ? `<div class="basket-admin">${prods.map(p => `<label class="list-item" style="gap:10px"><span style="flex:1;min-width:0"><b class="small">${esc(p.name)}</b><br><span class="xs muted">${esc(Auth.displayName(Store.user(p.producerId)))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span><input class="input" style="width:80px" type="number" min="0" max="1000" name="q_${esc(p.id)}" value="${qOf(p.id)}" aria-label="Quantité de ${esc(p.name)}"></label>`).join('')}</div>` : '<p class="small muted">Aucun produit en vente pour le moment.</p>'}
+    <button class="btn btn-primary mt-2" type="submit">Enregistrer le panier</button></form>`;
+}
 function commerceFormHtml() {
   const c = commerce();
   return `<form class="card card-pad mb-2" data-form="commerce-settings" novalidate>
@@ -2976,7 +3070,8 @@ function commerceFormHtml() {
       <div class="field"><label for="cm-fee">Frais de livraison (FCFA)</label><input id="cm-fee" name="deliveryFee" type="number" inputmode="numeric" min="0" step="50" value="${c.deliveryFee}"></div>
       <div class="field"><label for="cm-free">Livraison offerte dès (FCFA)</label><input id="cm-free" name="freeFrom" type="number" inputmode="numeric" min="0" step="500" value="${c.freeFrom}"><p class="help">0 = jamais offerte.</p></div>
       <div class="field"><label for="cm-min">Commande minimum (FCFA)</label><input id="cm-min" name="minOrder" type="number" inputmode="numeric" min="0" step="500" value="${c.minOrder}"><p class="help">0 = pas de minimum.</p></div>
-      <div class="field full"><label for="cm-zone">Zone de livraison</label><input id="cm-zone" name="zone" maxlength="60" value="${esc(c.zone)}" placeholder="ex. Douala"></div>
+      <div class="field full"><label for="cm-zone">Ville de livraison</label><input id="cm-zone" name="zone" maxlength="60" value="${esc(c.zone)}" placeholder="ex. Douala"></div>
+      <div class="field full"><label for="cm-zones">Prix par quartier (facultatif)</label><textarea id="cm-zones" name="zones" maxlength="2000" style="min-height:110px" placeholder="Une ligne par zone, par exemple :&#10;Akwa, Bonanjo, Deïdo = 1000&#10;Bonamoussadi, Makepe, Kotto = 1000&#10;PK, Yassa, Japoma = 1500">${esc((c.zones || []).map(z => `${z.name} = ${z.fee}`).join('\n'))}</textarea><p class="help">Vide = même prix partout (frais de livraison ci-dessus). Sinon le client choisit son quartier.</p></div>
     </div>
     <p class="xs muted">Les nouveaux tarifs s'appliquent aux nouvelles commandes ; les commandes déjà passées gardent leurs montants.</p>
     <button class="btn btn-primary" type="submit">Enregistrer</button></form>`;
@@ -3032,9 +3127,9 @@ function viewAdmin(r, user) {
     const q = UI.adminUserQ.toLowerCase(); const list = d.users.filter(u => !q || [u.name, u.email, u.farmName, u.role, u.location].join(' ').toLowerCase().includes(q));
     c = dashTitle('Utilisateurs', plural(d.users.length, 'compte', 'comptes')) + `<form class="toolbar" data-form="admin-user-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label class="sr-only" for="au-q">Rechercher</label><input id="au-q" name="q" class="input" type="search" placeholder="Nom, email, rôle" value="${esc(UI.adminUserQ)}"></div><button class="btn btn-primary">Rechercher</button></form>
       <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Formule</th><th>Téléphone</th><th>Inscrit le</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
-      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.fbVerified ? ' <span class="badge green">Email vérifié</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${u.whatsapp ? phoneHtml(u.whatsapp) : '—'}</td><td class="small">${fmtDate(u.createdAt)}</td>
+      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.fbVerified ? ' <span class="badge green">Email vérifié</span>' : ''} ${plantationBadge(u, true)}${u.referredBy ? ` <span class="badge">Parrainé par ${esc((Store.user(u.referredBy) || {}).name || '?')}</span>` : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${u.whatsapp ? phoneHtml(u.whatsapp) : '—'}</td><td class="small">${fmtDate(u.createdAt)}</td>
         <td>${u.status === 'active' ? '<span class="badge green">Actif</span>' : '<span class="badge red">Suspendu</span>'}</td>
-        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">${FBAuth.on() ? 'Envoyer un lien mot de passe' : 'Nouveau mot de passe'}</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
+        <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `${u.role === 'producer' ? `<button class="btn ${u.plantation ? 'btn-primary' : 'btn-outline'} btn-xs" data-action="admin-plantation" data-id="${u.id}"><i class="fa-solid fa-leaf"></i>${u.plantation ? 'Plantation ✓' : 'Badge plantation'}</button>` : ''}<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">${FBAuth.on() ? 'Envoyer un lien mot de passe' : 'Nouveau mot de passe'}</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
   }
   if (tab === 'products') {
     c = dashTitle('Modération des produits', `${plural(d.products.length, 'produit', 'produits')} · ${d.products.filter(p => p.status !== 'active').length} masqué(s)`) + (d.products.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Producteur</th><th>Prix</th><th>Stock</th><th>Signal.</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
@@ -3067,7 +3162,7 @@ function viewAdmin(r, user) {
   if (tab === 'settings') {
     const s = d.settings;
     c = dashTitle('Paramètres', '') + `<div class="grid-2e">
-      <div>${commerceFormHtml()}<form class="card card-pad" data-form="admin-settings" novalidate>
+      <div>${commerceFormHtml()}${basketFormHtml()}<form class="card card-pad" data-form="admin-settings" novalidate>
         <div class="card-title">Coordonnées publiques</div><p class="small muted">Affichées dans le pied de page et la page Contact. Laissez vide pour masquer.</p>
         <div class="field"><label for="st-addr">Adresse</label><input id="st-addr" name="address" maxlength="120" value="${esc(s.contact.address)}"></div>
         <div class="form-grid"><div class="field"><label for="st-phone">Téléphone</label><input id="st-phone" name="phone" type="tel" value="${esc(s.contact.phone ? fmtPhone(normPhone(s.contact.phone) || s.contact.phone) : '')}" placeholder="6XX XXX XXX"></div>
@@ -3773,6 +3868,16 @@ const Actions = {
       const res = Orders.setPayout(o.id, u); if (res.error) return toast(res.error, 'error'); toast('Paiement au vendeur enregistré.'); render();
     } });
   },
+  'add-basket': () => {
+    const b = weeklyBasket(); if (!b.items.length) return toast('Le panier de la semaine est vide.', 'info');
+    const u = Auth.current(), key = Cart.key(), list = Cart.items(key); let n = 0;
+    b.items.forEach(({ p, qty }) => { if (u && u.id === p.producerId) return; const l = list.find(i => i.productId === p.id); if (l) l.qty = Math.min(p.quantity, Math.max(l.qty, qty)); else list.push({ productId: p.id, qty }); n++; });
+    Store.data.carts[key] = list; Store.save(); toast(`${plural(n, 'produit ajouté', 'produits ajoutés')} au panier.`); go('#/cart');
+  },
+  'admin-plantation': el => {
+    const me = Auth.current(); if (!me || me.role !== 'admin') return; const u = Store.user(el.dataset.id); if (!u || u.role !== 'producer') return;
+    u.plantation = !u.plantation; Store.save(); toast(u.plantation ? `${Auth.displayName(u)} a le badge « Plantation GreenFlow ».` : 'Badge retiré.'); render();
+  },
   'payout-seller': el => {
     const u = Auth.current(); if (!u || u.role !== 'admin') return;
     const list = Store.data.orders.filter(o => o.producerId === el.dataset.id && o.status === 'delivered' && !(o.payout && o.payout.status === 'paid'));
@@ -3963,7 +4068,9 @@ const Forms = {
     const role = f.elements.role.value; const el = f.elements;
     const rules = { name: [V.req('Entrez votre nom.'), V.len(2, 60)], email: [V.req('Entrez votre email.'), V.email, V.emailFree(null)], whatsapp: [role === 'producer' ? V.phone : V.phoneOpt], password: [V.req('Choisissez un mot de passe.'), V.len(8, 64)], password2: [V.req('Confirmez le mot de passe.'), V.same('password')], terms: [V.req('Vous devez accepter les conditions.')] };
     if (role === 'producer') { rules.farmName = [V.req('Entrez le nom de votre ferme.'), V.len(2, 60)]; Object.assign(rules, pickupRules()); }
+    if (el.ref) rules.ref = [v => v && !userByRefCode(v) ? 'Code de parrainage inconnu. Vérifiez-le ou laissez la case vide.' : null];
     if (!await validate(f, rules)) return;
+    const parrain = el.ref ? userByRefCode(el.ref.value) : null;
     let fbUser = null;
     if (FBAuth.on()) {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
@@ -3974,6 +4081,7 @@ const Forms = {
     const user = await Auth.createUser({ id: fbUser ? fbUser.localId : '', role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', farmName: role === 'producer' ? el.farmName.value.trim() : '' });
     if (fbUser && Cloud.on()) Cloud.setTok(fbUser, false);
     if (role === 'producer') { readPickupFields(f, user); Store.save(); }
+    if (parrain && parrain.id !== user.id) { user.referredBy = parrain.id; Store.save(); notify(parrain.id, 'Nouveau filleul', `${user.name} s'est inscrit avec votre code. Quand il aura reçu sa première commande, votre prochaine livraison sera offerte.`, '#/dashboard/profile', 'fa-user-plus'); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
     if (fbUser) {
@@ -4023,10 +4131,12 @@ const Forms = {
     const u = Auth.current(); if (!u) return go('#/login');
     const p = Store.product(f.dataset.id); if (!p) return; const el = f.elements;
     const rules = { qty: [V.int(1, Math.max(1, p.quantity))], address: [V.req('Indiquez où livrer.'), V.len(5, 200)], phone: [V.req('Entrez votre téléphone.'), V.phone], note: [V.len(0, 300)] };
+    if (el.zone) rules.zone = [V.req('Choisissez votre quartier.')];
     if (!await validate(f, rules)) return;
-    const res = Orders.direct(u, p.id, Number(el.qty.value), { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim() });
+    const zone = el.zone ? el.zone.value : '';
+    const res = Orders.direct(u, p.id, Number(el.qty.value), { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), zone });
     if (res.error) return toast(res.error, 'error');
-    u.lastAddress = el.address.value.trim(); Store.save();
+    u.lastAddress = el.address.value.trim(); if (zone) u.lastZone = zone; Store.save();
     closeModal(true); toast(`Commande envoyée ! Vous paierez ${fcfa(orderToPay(res.order))} à la livraison.`); go('#/dashboard/orders');
   },
   async review(f) {
@@ -4067,10 +4177,12 @@ const Forms = {
     const u = Auth.current(); if (!u || u.role === 'admin') return toast('Connectez-vous avec un compte client pour commander.', 'error');
     const el = f.elements;
     const rules = { address: [V.req('Indiquez où livrer.'), V.len(5, 200)], phone: [V.req('Entrez un numéro de téléphone.'), V.phone], note: [V.len(0, 300)] };
+    if (el.zone) rules.zone = [V.req('Choisissez votre quartier.')];
     if (!await validate(f, rules)) return;
-    const res = Orders.checkout(u, { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim() });
+    const zone = el.zone ? el.zone.value : '';
+    const res = Orders.checkout(u, { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), zone });
     if (res.error) { toast(res.error, 'error'); render(); return; }
-    u.lastAddress = el.address.value.trim(); Store.save();
+    u.lastAddress = el.address.value.trim(); if (zone) u.lastZone = zone; Store.save();
     toast(`Commande envoyée ! Vous paierez ${fcfa(res.toPay)} à la livraison.`);
     go('#/dashboard/orders');
   },
@@ -4165,10 +4277,18 @@ const Forms = {
   async 'commerce-settings'(f) {
     const u = Auth.current(); if (!u || u.role !== 'admin') return;
     const num = (a, b) => v => { const n = Number(v); return v === '' || !isFinite(n) || n < a || n > b ? `Entre ${a} et ${b}.` : null; };
-    if (!await validate(f, { commissionPct: [num(0, 90)], deliveryFee: [num(0, 100000)], freeFrom: [num(0, 10000000)], minOrder: [num(0, 10000000)], zone: [V.len(0, 60)] })) return;
-    const el = f.elements;
-    Store.data.settings.commerce = { commissionPct: Number(el.commissionPct.value), deliveryFee: Math.round(Number(el.deliveryFee.value)), freeFrom: Math.round(Number(el.freeFrom.value)), minOrder: Math.round(Number(el.minOrder.value)), zone: el.zone.value.trim() || 'Douala' };
+    const parseZones = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.+?)\s*[=:]\s*(\d[\d\s.]*)\s*(f|fcfa)?$/i); return m ? { name: m[1].trim().slice(0, 60), fee: Math.round(Number(m[2].replace(/[\s.]/g, ''))) } : { bad: l }; });
+    const zonesCheck = v => { const bad = parseZones(v).find(z => z.bad); return bad ? `Ligne incorrecte : « ${bad.bad} ». Écrivez « Quartier = prix ».` : null; };
+    if (!await validate(f, { commissionPct: [num(0, 90)], deliveryFee: [num(0, 100000)], freeFrom: [num(0, 10000000)], minOrder: [num(0, 10000000)], zone: [V.len(0, 60)], zones: [zonesCheck] })) return;
+    const el = f.elements, old = commerce();
+    Store.data.settings.commerce = { commissionPct: Number(el.commissionPct.value), deliveryFee: Math.round(Number(el.deliveryFee.value)), freeFrom: Math.round(Number(el.freeFrom.value)), minOrder: Math.round(Number(el.minOrder.value)), zone: el.zone.value.trim() || 'Douala', zones: el.zones ? parseZones(el.zones.value).slice(0, 30) : old.zones, basket: old.basket, v: 2 };
     Store.save(); toast('Commission et livraison enregistrées.'); render();
+  },
+  async 'basket-settings'(f) {
+    const u = Auth.current(); if (!u || u.role !== 'admin') return;
+    const items = [...f.querySelectorAll('input[name^="q_"]')].map(i => ({ productId: i.name.slice(2), qty: Math.max(0, Math.min(1000, Math.round(Number(i.value) || 0))) })).filter(i => i.qty > 0).slice(0, 20);
+    Store.data.settings.commerce = Object.assign(commerce(), { basket: { title: f.elements.title.value.trim().slice(0, 60) || 'Panier de la semaine', items } });
+    Store.save(); toast(items.length ? `Panier de la semaine enregistré (${plural(items.length, 'produit', 'produits')}).` : 'Panier de la semaine vidé : il ne s\'affiche plus.'); render();
   },
   async 'admin-settings'(f) {
     const socials = ['facebook', 'instagram', 'linkedin', 'tiktok'];
@@ -4205,12 +4325,20 @@ document.addEventListener('click', e => {
   if (el.dataset.action !== 'modal-backdrop') e.preventDefault();
   runSafe(fn, el, e);
 });
+/* Recalcule « Produits + livraison » quand la quantité ou le quartier change. */
+function refreshRecap(form) {
+  if (!form) return; const u = Auth.current(), zone = form.elements.zone ? form.elements.zone.value : '';
+  if (form.dataset.form === 'delivery') { const p = Store.product(form.dataset.id), r = $('#dl-recap'); if (p && r) r.outerHTML = payRecapHtml(p.price * clampInt(form.elements.qty.value, 1, Math.max(1, p.quantity)), 'dl-recap', zone, u); return; }
+  const r = $('#co-recap'); if (!r) return;
+  const sub = Cart.items().map(l => ({ l, p: Store.product(l.productId) })).filter(x => x.p.status === 'active' && x.p.quantity > 0).reduce((s, x) => s + x.p.price * Math.min(x.l.qty, x.p.quantity), 0);
+  r.outerHTML = payRecapHtml(sub, 'co-recap', zone, u);
+}
 document.addEventListener('submit', e => { const f = e.target; const fn = Forms[f.dataset.form]; if (!fn) return; e.preventDefault(); runSafe(fn, f); });
 const debouncedMarket = debounce(() => refreshMarket(), 220);
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.market) { UI.market[t.dataset.market] = t.value; UI.market.page = 1; if (t.dataset.market === 'q' || t.dataset.market === 'maxPrice') debouncedMarket(); else refreshMarket(); return; }
-  if (t.id === 'dl-qty') { const p = Store.product(t.form.dataset.id); const r = $('#dl-recap'); if (p && r) r.outerHTML = payRecapHtml(p.price * clampInt(t.value, 1, Math.max(1, p.quantity)), 'dl-recap'); return; }
+  if (t.id === 'dl-qty') { refreshRecap(t.form); return; }
   if (t.id === 'ai-input') { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
 });
 document.addEventListener('change', e => {
@@ -4219,6 +4347,7 @@ document.addEventListener('change', e => {
   if (t.id === 'file-picker') { const target = UI.pickTarget; UI.pickTarget = null; if (t.files && t.files.length) handleFiles(t.files, target); return; }
   if (t.dataset.market) return;
   if (t.dataset.cartQty) { Cart.setQty(t.dataset.cartQty, t.value); render(); return; }
+  if (t.dataset.change === 'zone-recap') { refreshRecap(t.form); return; }
   if (t.dataset.change === 'yn-toggle') { const fm = t.form; $$(`[data-show-if="${t.name}"]`, fm).forEach(x => x.classList.toggle('hidden', t.value !== 'yes')); return; }
   if (t.dataset.change === 'role-change') { const prod = t.value === 'producer'; $$('.producer-only').forEach(x => x.classList.toggle('hidden', !prod)); return; }
   if (t.dataset.change === 'ai-mode') { $$('.ai-opt').forEach(x => { x.hidden = x.dataset.for === 'ai' ? t.value === 'local' : x.dataset.for !== t.value; }); return; }
