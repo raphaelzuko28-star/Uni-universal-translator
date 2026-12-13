@@ -36,10 +36,19 @@ service cloud.firestore {
     }
     match /orders/{id} {
       allow read: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow create: if signedIn() && request.resource.data.buyerId == me() && request.resource.data.status == 'pending'
+        && request.resource.data.payout.status == 'unpaid';
+      allow update: if isAdmin() || (signedIn() && resource.data.status == 'pending'
+        && changed().hasOnly(['status', 'updatedAt', 'history'])
+        && ((resource.data.producerId == me() && request.resource.data.status in ['accepted', 'cancelled'])
+          || (resource.data.buyerId == me() && request.resource.data.status == 'cancelled')));
+      allow delete: if isAdmin();
+    }
+    match /orderPriv/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.buyerId == me());
       allow create: if signedIn() && request.resource.data.buyerId == me();
-      allow update: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me())
-        && !changed().hasAny(['buyerId', 'producerId']));
-      allow delete: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow update: if isAdmin() || (signedIn() && resource.data.buyerId == me() && request.resource.data.buyerId == me());
+      allow delete: if isAdmin();
     }
     match /notifications/{id} {
       allow read: if signedIn() && (resource.data.userId == me() || isAdmin());

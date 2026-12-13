@@ -713,6 +713,7 @@ pre.code{max-width:100%;white-space:pre}
 .quality-box ul{margin:6px 0;padding-left:18px}
 .quality-card{padding:14px;border:1.5px dashed #A7F3D0;border-radius:14px;background:#FAFFFC}
 .pay-box{margin-top:12px;padding:12px 14px;border-radius:14px;background:#FAFAF7;border:1px solid var(--border)}
+.pay-recap{margin-top:12px;padding:12px 14px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
 .pay-list{display:grid;gap:8px}
 .pay-logo{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:7px;color:#111;font-weight:900;font-size:11.5px;letter-spacing:.02em}
 .transport-pick{display:flex;flex-wrap:wrap;gap:8px}
@@ -902,26 +903,32 @@ const CATEGORIES = [
   { id: 'transformes', name: 'Transformés', photo: '', desc: 'Huile de palme, gari, miel, farines…' }
 ];
 const UNITS = ['kg', 'sac', 'panier', 'cageot', 'régime', 'pièce', 'litre', 'plateau', 'douzaine', 'tête', 'seau', 'tas'];
-const CITIES = ['Douala – Akwa', 'Douala – Bonabéri', 'Douala – Bonamoussadi', 'Douala – Makepe', 'Douala – PK14', 'Douala – Logbaba', 'Douala – Japoma', 'Douala – Bépanda', 'Buea', 'Limbé', 'Édéa', 'Mbanga', 'Nkongsamba', 'Kribi', 'Yaoundé', 'Bafoussam', 'Dschang'];
-const STATUS_FLOW = ['pending', 'accepted', 'preparing', 'ready', 'completed'];
+const STATUS_FLOW = ['pending', 'accepted', 'pickedup', 'delivered'];
 const STATUS_META = {
-  pending:   { label: 'En attente',     cls: 'amber',  icon: 'fa-clock' },
-  accepted:  { label: 'Acceptée',       cls: 'blue',   icon: 'fa-check' },
-  preparing: { label: 'En préparation', cls: 'purple', icon: 'fa-box-open' },
-  ready:     { label: 'Prête',          cls: 'green',  icon: 'fa-truck-ramp-box' },
-  completed: { label: 'Terminée',       cls: 'dark',   icon: 'fa-circle-check' },
-  cancelled: { label: 'Annulée',        cls: 'red',    icon: 'fa-ban' }
+  pending:   { label: 'En attente du vendeur', cls: 'amber',  icon: 'fa-clock' },
+  accepted:  { label: 'Confirmée',             cls: 'blue',   icon: 'fa-check' },
+  pickedup:  { label: 'En livraison',          cls: 'purple', icon: 'fa-truck-fast' },
+  delivered: { label: 'Livrée',                cls: 'green',  icon: 'fa-circle-check' },
+  cancelled: { label: 'Annulée',               cls: 'red',    icon: 'fa-ban' }
 };
-const TRANSITIONS = { pending: ['accepted', 'cancelled'], accepted: ['preparing', 'cancelled'], preparing: ['ready', 'cancelled'], ready: ['completed', 'cancelled'], completed: [], cancelled: [] };
+const TRANSITIONS = { pending: ['accepted', 'cancelled'], accepted: ['pickedup', 'cancelled'], pickedup: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
+/* Anciens statuts (avant la livraison par GreenFlow). */
+const OLD_STATUS = { preparing: 'accepted', ready: 'accepted', completed: 'delivered' };
+/* Modèle GreenFlow : le client paie GreenFlow à la livraison, GreenFlow récupère chez le vendeur et livre.
+   Commission prise sur la vente (payée par le vendeur) + frais de livraison (payés par le client). */
+const COMMERCE_DEFAULT = { commissionPct: 10, deliveryFee: 1000, freeFrom: 0, minOrder: 0, zone: 'Douala' };
+function commerce() { const s = Store.data && Store.data.settings && Store.data.settings.commerce; return Object.assign({}, COMMERCE_DEFAULT, s || {}); }
+function deliveryFeeFor(subtotal) { const c = commerce(); return c.freeFrom > 0 && subtotal >= c.freeFrom ? 0 : c.deliveryFee; }
+function deliveryText() { const c = commerce(); return `Livraison ${c.deliveryFee ? fcfa(c.deliveryFee) : 'offerte'} à ${esc(c.zone || 'Douala')}${c.freeFrom > 0 && c.deliveryFee ? `, offerte dès ${fcfa(c.freeFrom)} d'achat` : ''}`; }
+function orderFee(o) { return Number(o && o.deliveryFee) || 0; }
+function orderPct(o) { return o && o.commissionPct != null && o.commissionPct !== '' ? Number(o.commissionPct) : commerce().commissionPct; }
+function orderCommission(o) { return Math.round((Number(o.total) || 0) * orderPct(o) / 100); }
+function sellerNet(o) { return (Number(o.total) || 0) - orderCommission(o); }
+function orderToPay(o) { return (Number(o.total) || 0) + orderFee(o); }
 /* Conservation, livraison, paiement */
 const STORAGE = [
   { id: 'ambiant', name: 'À température ambiante' }, { id: 'ombre', name: "À l'ombre, aéré" }, { id: 'frais', name: 'Réfrigéré / sur glace (0–8 °C)' },
   { id: 'congele', name: 'Congelé' }, { id: 'sec', name: 'Séché, fumé ou transformé' }, { id: 'vivant', name: 'Animal vivant' }
-];
-const DELIVERY_MODES = [
-  { id: 'moto', name: 'Moto', icon: 'fa-motorcycle' }, { id: 'tricycle', name: 'Tricycle', icon: 'fa-truck-pickup' }, { id: 'taxi', name: 'Taxi', icon: 'fa-taxi' },
-  { id: 'voiture', name: 'Voiture', icon: 'fa-car' }, { id: 'camionnette', name: 'Camionnette', icon: 'fa-van-shuttle' }, { id: 'camion', name: 'Camion', icon: 'fa-truck' },
-  { id: 'libre', name: 'Au choix du producteur', icon: 'fa-route' }
 ];
 const PAY_METHODS = [
   { id: 'momo', name: 'MTN Mobile Money', short: 'MoMo', ussd: '*126#', color: '#FFCB05' },
@@ -929,7 +936,6 @@ const PAY_METHODS = [
   { id: 'cash', name: 'Espèces à la remise', short: 'Espèces', ussd: '', color: '#059669' }
 ];
 function storageOf(id) { return STORAGE.find(s => s.id === id) || STORAGE[0]; }
-function deliveryOf(id) { return DELIVERY_MODES.find(d => d.id === id) || null; }
 function payOf(id) { return PAY_METHODS.find(m => m.id === id) || null; }
 /* Durées de conservation indicatives (jours) par catégorie et mode de stockage, affinées par produit. */
 const SHELF = {
@@ -972,56 +978,17 @@ function freshness(p, now = Date.now()) {
 function freshBadge(p) { const f = freshness(p); return f && f.level !== 'vivant' ? `<span class="badge ${f.cls}" title="${esc(f.text)}"><i class="fa-solid ${f.icon}"></i>${f.label}</span>` : ''; }
 /* Numéro de téléphone cliquable (appel) — pas de bouton WhatsApp. */
 
-/* ---- Google Maps (lien et carte intégrée, sans clé) et Gmail ---- */
-function gmapLink(q) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
-function gmapDir(q) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q); }
-function gmapEmbed(q, h = 220) { return q ? `<iframe class="gmap" style="height:${h}px" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Carte Google Maps" allowfullscreen></iframe>` : ''; }
-function placeQ(addr, lat, lng) { if (lat && lng) return `${lat},${lng}`; addr = String(addr || '').trim(); return addr ? addr + (/cameroun/i.test(addr) ? '' : ', Cameroun') : ''; }
-function shopQ(u) { return u ? placeQ(u.shopAddress, u.shopLat, u.shopLng) : ''; }
+/* ---- Gmail ---- */
 function gmailLink(email, subject = '') { return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}${subject ? '&su=' + encodeURIComponent(subject) : ''}`; }
 function emailHtml(email, subject = 'GreenFlow') { if (!email) return ''; return `<a href="mailto:${esc(email)}">${esc(email)}</a> <a class="btn btn-outline btn-xs gmail-btn" target="_blank" rel="noopener" href="${gmailLink(email, subject)}"><b style="color:#EA4335">M</b> Écrire avec Gmail</a>`; }
-/* ---- Boutique physique et livraison du vendeur ---- */
-function sellerModes(u) { return DELIVERY_MODES.filter(m => m.id !== 'libre' && (u && Array.isArray(u.transports) ? u.transports : []).includes(m.id)); }
-function sellerModesText(u) { const m = sellerModes(u); return m.length ? m.map(x => x.name.toLowerCase()).join(', ') : ''; }
-function shopInfoHtml(u, { map = false } = {}) {
-  if (!u) return '';
-  const parts = [];
-  if (u.hasShop === true) {
-    const q = shopQ(u);
-    parts.push(`<div class="shop-info"><span class="si-ic"><i class="fa-solid fa-store"></i></span><div class="si-tx"><b>Boutique physique</b><br><span class="small">${esc(u.shopAddress || 'Adresse non précisée')}</span>${u.shopHours ? `<br><span class="xs muted">${esc(u.shopHours)}</span>` : ''}
-      ${q ? `<div class="row mt-1" style="gap:6px"><a class="btn btn-primary btn-xs" target="_blank" rel="noopener" href="${gmapDir(q)}"><i class="fa-solid fa-route"></i>Itinéraire</a><a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="${gmapLink(q)}"><i class="fa-solid fa-map-location-dot"></i>Google Maps</a></div>` : ''}</div></div>${q && map ? gmapEmbed(q) : ''}`);
-  } else if (u.hasShop === false) parts.push(`<div class="shop-info"><span class="si-ic"><i class="fa-solid fa-box-open"></i></span><div class="si-tx"><b>Pas de boutique physique</b><br><span class="small muted">Vente en ligne et par téléphone</span></div></div>`);
-  if (u.delivers === true) parts.push(`<div class="shop-info"><span class="si-ic"><i class="fa-solid fa-truck"></i></span><div class="si-tx"><b>Livraison : oui</b>${sellerModesText(u) ? `<br><span class="small">Par ${esc(sellerModesText(u))}</span>` : ''}${u.deliveryZones ? `<br><span class="small">${esc(u.deliveryZones)}</span>` : '<br><span class="small muted">Vous indiquez où livrer dans la commande</span>'}</div></div>`);
-  else if (u.delivers === false) parts.push(`<div class="shop-info"><span class="si-ic"><i class="fa-solid fa-person-walking"></i></span><div class="si-tx"><b>Pas de livraison</b><br><span class="small muted">Retrait ${u.hasShop ? 'à la boutique' : 'sur place, lieu à convenir par téléphone'}</span></div></div>`);
-  return parts.length ? `<div class="shop-box">${parts.join('')}</div>` : '';
-}
-function shopFieldsHtml(u, p) {
+/* ---- Adresse où GreenFlow récupère les produits du vendeur (privée : vendeur et administrateur seulement) ---- */
+function pickupFieldsHtml(u, p) {
   u = u || {};
-  const yn = (name, val) => `<div class="yn">${[['yes', 'Oui'], ['no', 'Non']].map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${val === (v === 'yes') ? 'checked' : ''} data-change="yn-toggle"><span>${l}</span></label>`).join('')}</div>`;
-  return `<div class="field full"><span class="label">Avez-vous une boutique physique ? <span class="req">*</span></span>${yn('hasShop', u.hasShop)}</div>
-  <div class="full ${u.hasShop === true ? '' : 'hidden'}" data-show-if="hasShop">
-    <div class="field"><label for="${p}-saddr">Adresse de la boutique <span class="req">*</span></label><input id="${p}-saddr" name="shopAddress" maxlength="160" value="${esc(u.shopAddress || '')}" placeholder="ex. Marché Sandaga, comptoir 12, Douala" data-change="map-prev"></div>
-    <div class="field"><label for="${p}-shours">Horaires de la boutique</label><input id="${p}-shours" name="shopHours" maxlength="60" value="${esc(u.shopHours || '')}" placeholder="ex. Lun à Sam, 7h à 18h"></div>
-    <input type="hidden" name="shopLat" value="${esc(u.shopLat || '')}"><input type="hidden" name="shopLng" value="${esc(u.shopLng || '')}">
-    <div class="row mb-1" style="gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="geo-fill" data-lat="shopLat" data-lng="shopLng"><i class="fa-solid fa-location-dot"></i>Je suis à ma boutique : prendre ma position</button><span class="xs muted geo-status">${u.shopLat ? 'Position GPS enregistrée' : ''}</span></div>
-    <div class="map-prev">${u.hasShop && shopQ(u) ? gmapEmbed(shopQ(u), 180) : ''}</div>
-  </div>
-  <div class="field full"><span class="label">Faites-vous la livraison ? <span class="req">*</span></span>${yn('delivers', u.delivers)}</div>
-  <div class="field full ${u.delivers === true ? '' : 'hidden'}" data-show-if="delivers"><span class="label">Vos moyens de livraison <span class="req">*</span></span><div class="transport-pick">${DELIVERY_MODES.filter(m => m.id !== 'libre').map(m => `<label><input type="checkbox" name="transports" value="${m.id}" ${(u.transports || []).includes(m.id) ? 'checked' : ''}><span><i class="fa-solid ${m.icon}"></i>${m.name}</span></label>`).join('')}</div></div>
-  <div class="field full ${u.delivers === true ? '' : 'hidden'}" data-show-if="delivers"><label for="${p}-zones">Zones et frais de livraison</label><input id="${p}-zones" name="deliveryZones" maxlength="160" value="${esc(u.deliveryZones || '')}" placeholder="ex. Tout Douala 1 000 FCFA, Bonabéri 1 500 FCFA"></div>`;
+  return `<div class="field full"><label for="${p}-pick">Adresse où GreenFlow récupère vos produits <span class="req">*</span></label><textarea id="${p}-pick" name="pickupAddress" maxlength="200" style="min-height:64px" placeholder="Quartier, rue, point de repère (ex. Marché Sandaga, comptoir 12)">${esc(u.pickupAddress || '')}</textarea>
+    <p class="help"><i class="fa-solid fa-lock"></i> Visible seulement par l'équipe GreenFlow, jamais par les clients. Notre livreur vient chercher les produits ici.</p></div>`;
 }
-function shopRules(f) {
-  const yes = n => (f.querySelector(`input[name=${n}]:checked`) || {}).value === 'yes';
-  return { transports: [() => yes('delivers') && !f.querySelector('input[name=transports]:checked') ? 'Cochez au moins un moyen de livraison.' : null], hasShop: [V.req('Répondez oui ou non.')], shopAddress: [v => yes('hasShop') && !v ? "Indiquez l'adresse de la boutique." : null, V.len(0, 160)], delivers: [V.req('Répondez oui ou non.')], deliveryZones: [V.len(0, 160)] };
-}
-function readShopFields(f, u) {
-  const v = n => (f.querySelector(`input[name=${n}]:checked`) || {}).value; const el = f.elements;
-  u.hasShop = v('hasShop') === 'yes'; u.delivers = v('delivers') === 'yes';
-  u.shopAddress = u.hasShop ? el.shopAddress.value.trim() : ''; u.shopHours = u.hasShop ? el.shopHours.value.trim() : '';
-  u.shopLat = u.hasShop ? el.shopLat.value : ''; u.shopLng = u.hasShop ? el.shopLng.value : '';
-  u.deliveryZones = u.delivers ? el.deliveryZones.value.trim() : '';
-  u.transports = u.delivers ? Array.from(f.querySelectorAll('input[name=transports]:checked')).map(x => x.value) : [];
-}
+function pickupRules() { return { pickupAddress: [V.req("Indiquez où GreenFlow peut récupérer vos produits."), V.len(5, 200)] }; }
+function readPickupFields(f, u) { u.pickupAddress = f.elements.pickupAddress.value.trim(); }
 function phoneHtml(n, cls = '') {
   const d = normPhone(n) || String(n || '').replace(/\D/g, ''); if (!d) return '';
   const ex = isExamplePhone(d);
@@ -1088,7 +1055,6 @@ function isExamplePhone(d) { return /^2370/.test(String(d || '')); }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 function clampInt(v, min, max) { const n = parseInt(v, 10); return isNaN(n) ? min : Math.min(max, Math.max(min, n)); }
 function catOf(id) { return CATEGORIES.find(c => c.id === id) || { id: 'leaf', name: id }; }
-function cityOf(loc) { return String(loc || '').split(' – ')[0].trim(); }
 function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
 
 /* Logo GreenFlow (SVG vectoriel) */
@@ -1242,6 +1208,7 @@ function baseData() {
       contact: { address: 'Douala, Cameroun', phone: '', whatsapp: '', email: '', hours: 'Lun – Sam, 7h – 19h' },
       social: { facebook: '', instagram: '', linkedin: '', tiktok: '' },
       payment: { momo: '', om: '', name: '' },
+      commerce: Object.assign({}, COMMERCE_DEFAULT),
       auth: { firebaseKey: '', projectId: '' }
     }
   };
@@ -1287,13 +1254,16 @@ const Store = {
     d.settings.social = Object.assign(baseData().settings.social, d.settings.social || {});
     d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
     d.settings.auth = Object.assign({ firebaseKey: '', projectId: '' }, d.settings.auth || {});
+    const cm = Object.assign({}, COMMERCE_DEFAULT, d.settings.commerce || {});
+    ['commissionPct', 'deliveryFee', 'freeFrom', 'minOrder'].forEach(k => { cm[k] = Math.max(0, Number(cm[k]) || 0); }); cm.commissionPct = Math.min(cm.commissionPct, 90);
+    d.settings.commerce = cm;
     d.settings.contact.email = '';
     if (!['new', 'demo', 'live'].includes(d.mode)) d.mode = 'live';
     const dedupe = arr => { const seen = new Set(); return arr.filter(x => x && x.id && !seen.has(x.id) && seen.add(x.id)); };
     ['users', 'products', 'orders', 'notifications', 'reports', 'messages', 'reviews'].forEach(k => { d[k] = dedupe(d[k]); });
     d.users.forEach(u => { if (!u.subscription) u.subscription = { plan: 'basic' }; if (!Array.isArray(u.following)) u.following = []; if (!u.status) u.status = 'active'; });
     d.products.forEach(p => { p.price = Number(p.price) || 0; p.quantity = Math.max(0, Number(p.quantity) || 0); p.views = Number(p.views) || 0; p.sold = Number(p.sold) || 0; if (!p.status) p.status = 'active'; if (!Array.isArray(p.images)) p.images = p.image ? [p.image] : []; if (!Array.isArray(p.likes)) p.likes = []; if (!p.harvestedAt) p.harvestedAt = p.createdAt; if (!p.storage) p.storage = defaultStorage(p.category, p.name); });
-    d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' }; });
+    d.orders.forEach(o => { if (!Array.isArray(o.items)) o.items = []; if (!Array.isArray(o.history)) o.history = []; if (OLD_STATUS[o.status]) o.status = OLD_STATUS[o.status]; if (!STATUS_META[o.status]) o.status = 'pending'; if (!o.payment) o.payment = { method: 'cash', status: o.status === 'delivered' ? 'confirmed' : 'unpaid' }; if (!o.payout) o.payout = { status: 'unpaid' }; });
   },
   saveLocal() {
     try { LS.setItem(CONFIG.storageKey, JSON.stringify(this.data)); }
@@ -1421,10 +1391,19 @@ service cloud.firestore {
     }
     match /orders/{id} {
       allow read: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow create: if signedIn() && request.resource.data.buyerId == me() && request.resource.data.status == 'pending'
+        && request.resource.data.payout.status == 'unpaid';
+      allow update: if isAdmin() || (signedIn() && resource.data.status == 'pending'
+        && changed().hasOnly(['status', 'updatedAt', 'history'])
+        && ((resource.data.producerId == me() && request.resource.data.status in ['accepted', 'cancelled'])
+          || (resource.data.buyerId == me() && request.resource.data.status == 'cancelled')));
+      allow delete: if isAdmin();
+    }
+    match /orderPriv/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.buyerId == me());
       allow create: if signedIn() && request.resource.data.buyerId == me();
-      allow update: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me())
-        && !changed().hasAny(['buyerId', 'producerId']));
-      allow delete: if isAdmin() || (signedIn() && (resource.data.buyerId == me() || resource.data.producerId == me()));
+      allow update: if isAdmin() || (signedIn() && resource.data.buyerId == me() && request.resource.data.buyerId == me());
+      allow delete: if isAdmin();
     }
     match /notifications/{id} {
       allow read: if signedIn() && (resource.data.userId == me() || isAdmin());
@@ -1566,13 +1545,20 @@ const Cloud = {
   },
   /* ---- correspondance données locales <-> documents ---- */
   hashes(o) { const h = {}; Object.keys(o || {}).forEach(k => { if (o[k] !== undefined && typeof o[k] !== 'function') h[k] = hash53(stableStr(o[k])); }); return h; },
-  privField(u, k) { return k === 'email' || (u.role !== 'producer' && ['whatsapp', 'phone', 'location', 'momo', 'om'].includes(k)); },
+  USER_PRIV: ['email', 'whatsapp', 'phone', 'location', 'momo', 'om', 'pickupAddress', 'shopAddress', 'shopHours', 'shopLat', 'shopLng', 'deliveryZones'],
+  ORDER_PRIV: ['address', 'phone', 'note', 'geoLat', 'geoLng'],
+  privField(u, k) { return this.USER_PRIV.includes(k); },
+  splitOrder(o) { const pub = {}, priv = { buyerId: o.buyerId }; Object.keys(o).forEach(k => { if (o[k] === undefined) return; if (this.ORDER_PRIV.includes(k)) priv[k] = o[k]; else pub[k] = o[k]; }); return { pub, priv }; },
   splitUser(u) { const pub = {}, priv = {}; Object.keys(u).forEach(k => { if (this.SECRET.includes(k) || u[k] === undefined) return; if (this.privField(u, k)) priv[k] = u[k]; else pub[k] = u[k]; }); return { pub, priv }; },
   meId() { return this.tok && this.tok.verified ? this.tok.uid : null; },
   amAdmin() { const me = this.meId(); return !!(me && this.owner === me); },
   localDocs() {
     const d = Store.data, m = new Map(), me = this.meId(), admin = this.amAdmin();
-    this.COLS.forEach(c => d[c].forEach(x => m.set(c + '/' + x.id, x)));
+    this.COLS.forEach(c => d[c].forEach(x => {
+      if (c !== 'orders') return m.set(c + '/' + x.id, x);
+      const s = this.splitOrder(x); m.set('orders/' + x.id, s.pub);
+      if (admin || (me && x.buyerId === me)) m.set('orderPriv/' + x.id, s.priv);
+    }));
     d.users.forEach(u => {
       const s = this.splitUser(u); m.set('users/' + u.id, s.pub);
       if (u.id === me || (admin && (this.snap['private/' + u.id] || u.email))) m.set('private/' + u.id, s.priv);
@@ -1604,7 +1590,7 @@ const Cloud = {
       const fields = Object.keys(h).filter(k => h[k] !== s[k]).concat(Object.keys(s).filter(k => !(k in h)));
       if (fields.length) writes.push({ path, obj, h, fields });
     });
-    if (me) Object.keys(this.snap).forEach(path => { const c = path.split('/')[0]; if (!local.has(path) && (this.COLS.includes(c) || c === 'users')) writes.push({ path, del: true }); });
+    if (me) Object.keys(this.snap).forEach(path => { const c = path.split('/')[0]; if (!local.has(path) && (this.COLS.includes(c) || c === 'users' || c === 'orderPriv')) writes.push({ path, del: true }); });
     const rank = p => p.startsWith('config/') ? 0 : p.startsWith('users/') ? 1 : p.startsWith('private/') ? 2 : 3;
     writes.sort((a, b) => rank(a.path) - rank(b.path));
     let removedLocal = false;
@@ -1697,18 +1683,19 @@ const Cloud = {
     catch (e) { this.status = e.code === 'NETWORK' ? 'offline' : 'error'; this.lastErr = e.message; throw e; }
     this.owner = owner ? owner.o.uid : null;
     const admin = !!(me && this.owner === me);
-    let priv = [], orders = [], notifs = [], reports = [], messages = [];
+    let priv = [], orders = [], opriv = [], notifs = [], reports = [], messages = [];
     if (me) {
-      if (admin) [priv, orders, reports, messages, notifs] = await Promise.all([this.list('private'), this.list('orders'), this.list('reports'), this.list('messages'), this.query('notifications', 'userId', me)]);
+      if (admin) [priv, orders, opriv, reports, messages, notifs] = await Promise.all([this.list('private'), this.list('orders'), this.list('orderPriv'), this.list('reports'), this.list('messages'), this.query('notifications', 'userId', me)]);
       else {
-        const [p1, a, b, r, n] = await Promise.all([this.get('private/' + me), this.query('orders', 'buyerId', me), this.query('orders', 'producerId', me), this.query('reports', 'userId', me), this.query('notifications', 'userId', me)]);
-        priv = p1 ? [p1] : []; const seen = new Set(); orders = a.concat(b).filter(x => !seen.has(x.id) && seen.add(x.id)); reports = r; notifs = n;
+        const [p1, a, b, r, n, op] = await Promise.all([this.get('private/' + me), this.query('orders', 'buyerId', me), this.query('orders', 'producerId', me), this.query('reports', 'userId', me), this.query('notifications', 'userId', me), this.query('orderPriv', 'buyerId', me)]);
+        priv = p1 ? [p1] : []; const seen = new Set(); orders = a.concat(b).filter(x => !seen.has(x.id) && seen.add(x.id)); reports = r; notifs = n; opriv = op;
       }
     }
     const d = Store.data;
     this.mergeUsers(users, priv, me);
     this.mergeCol('products', products); this.mergeCol('reviews', reviews);
-    this.mergeCol('orders', orders); this.mergeCol('notifications', notifs); this.mergeCol('reports', reports); this.mergeCol('messages', messages);
+    const localPriv = new Map(d.orders.map(o => [o.id, this.splitOrder(o).priv]));
+    this.mergeCol('orders', orders); this.mergeOrderPriv(opriv, localPriv); this.mergeCol('notifications', notifs); this.mergeCol('reports', reports); this.mergeCol('messages', messages);
     if (site) {
       const st = Object.assign({}, d.settings); delete st.auth;
       const o = this.applyPending('config/site', site.o, admin ? st : null);
@@ -1736,6 +1723,16 @@ const Cloud = {
     out.sort((a, b) => (b.createdAt || b.at || 0) - (a.createdAt || a.at || 0));
     d[key] = out;
   },
+  /* Adresse et téléphone du client : lus à part (client et administrateur seulement). */
+  mergeOrderPriv(server, localPriv) {
+    const pmap = new Map(server.map(x => [x.id, x.o]));
+    Object.keys(this.snap).forEach(p => { if (p.startsWith('orderPriv/') && !pmap.has(p.slice(10))) delete this.snap[p]; });
+    Store.data.orders.forEach(o => {
+      const path = 'orderPriv/' + o.id, l = localPriv.get(o.id);
+      if (pmap.has(o.id)) { const pv = this.applyPending(path, pmap.get(o.id), l); delete pv.buyerId; Object.assign(o, pv); }
+      else if (l) { const pv = Object.assign({}, l); delete pv.buyerId; Object.assign(o, pv); }
+    });
+  },
   mergeUsers(server, priv, me) {
     const d = Store.data, byId = new Map(d.users.map(u => [u.id, u])), pmap = new Map(priv.map(p => [p.id, p.o])), seen = new Set(), out = [];
     server.forEach(({ id, o }) => {
@@ -1762,7 +1759,7 @@ const Cloud = {
       Object.keys(u).forEach(k => { if (this.privField(u, k)) u[k] = ''; });
       this.SECRET.forEach(k => { delete u[k]; });
     });
-    Object.keys(this.snap).forEach(p => { if (p.startsWith('private/')) delete this.snap[p]; });
+    Object.keys(this.snap).forEach(p => { if (p.startsWith('private/') || p.startsWith('orderPriv/')) delete this.snap[p]; });
     Store.saveLocal(); this.saveSnap();
   },
   /* Un compte créé sur cet appareil avant la base partagée prend l'identifiant de son compte email. */
@@ -1927,7 +1924,8 @@ function statusBadge(s) { const m = STATUS_META[s] || { label: s, cls: '', icon:
 const Orders = {
   forBuyer(uid) { return Store.data.orders.filter(o => o.buyerId === uid).sort((a, b) => b.createdAt - a.createdAt); },
   forProducer(uid) { return Store.data.orders.filter(o => o.producerId === uid).sort((a, b) => b.createdAt - a.createdAt); },
-  /* Une commande par producteur. Le stock est réservé à la commande et restitué en cas d'annulation. */
+  /* Une commande par vendeur (même livraison). Le stock est réservé et restitué en cas d'annulation.
+     details : address, phone, note, date. Paiement à la livraison, à GreenFlow. */
   checkout(buyer, details) {
     const lines = Cart.items(buyer.id);
     if (!lines.length) return { error: 'Votre panier est vide.' };
@@ -1936,47 +1934,70 @@ const Orders = {
       if (!p || p.status !== 'active') return { error: `« ${p ? p.name : 'Un produit'} » n'est plus disponible. Retirez-le du panier.` };
       if (l.qty > p.quantity) return { error: `Il ne reste que ${p.quantity} ${p.unit} de « ${p.name} ». Ajustez la quantité.` };
     }
+    const sub = lines.reduce((s, l) => s + Store.product(l.productId).price * l.qty, 0);
+    const c = commerce(); if (c.minOrder > 0 && sub < c.minOrder) return { error: `Commande minimum : ${fcfa(c.minOrder)} de produits.` };
+    const fee = deliveryFeeFor(sub), group = Store.newId('g');
     const groups = {};
     lines.forEach(l => { const p = Store.product(l.productId); (groups[p.producerId] = groups[p.producerId] || []).push({ p, qty: l.qty }); });
-    const created = Object.entries(groups).map(([producerId, arr]) => this.create(buyer, producerId, arr, details));
-    Cart.clear(buyer.id); Store.save(); return { orders: created };
+    const created = Object.entries(groups).map(([producerId, arr], i) => this.create(buyer, producerId, arr, Object.assign({}, details, { group, deliveryFee: i === 0 ? fee : 0 })));
+    Cart.clear(buyer.id); Store.save(); return { orders: created, toPay: sub + fee };
   },
-  /* Crée une commande pour un producteur (stock réservé). details : delivery, address, transport, date, phone, note, payMethod */
   create(buyer, producerId, arr, details) {
     const producer = Store.user(producerId);
     const its = arr.map(({ p, qty }) => ({ productId: p.id, name: p.name, price: p.price, unit: p.unit, qty, image: cover(p), category: p.category }));
     arr.forEach(({ p, qty }) => { p.quantity -= qty; });
     const now = Date.now();
     const o = { id: Store.newId('o'), buyerId: buyer.id, producerId, items: its, total: its.reduce((s, i) => s + i.price * i.qty, 0), status: 'pending',
-      delivery: details.delivery, address: details.address || '', transport: '', wantedDate: details.date || '',
-      phone: details.phone, note: details.note || '', geoLat: details.lat || '', geoLng: details.lng || '', payment: { method: details.payMethod || 'cash', status: 'unpaid' },
-      buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'acheteur' }] };
+      group: details.group || '', deliveryFee: Number(details.deliveryFee) || 0, commissionPct: commerce().commissionPct,
+      address: details.address || '', phone: details.phone || '', note: details.note || '', wantedDate: details.date || '',
+      payment: { method: 'cash', status: 'unpaid' }, payout: { status: 'unpaid' },
+      buyerName: buyer.name, producerName: producer ? Auth.displayName(producer) : 'Producteur', createdAt: now, updatedAt: now, history: [{ status: 'pending', at: now, by: 'client' }] };
     Store.data.orders.push(o);
-    const dm = deliveryOf(o.transport);
-    notify(producerId, o.delivery === 'delivery' ? 'Nouvelle demande de livraison' : 'Nouvelle commande', `${buyer.name} a commandé ${its.map(i => `${i.qty} ${i.unit} de ${i.name}`).join(', ')} — ${fcfa(o.total)}${o.delivery === 'delivery' ? ` · livraison ${dm ? dm.name.toLowerCase() : ''} à ${o.address}` : ''}.`, '#/dashboard/orders', o.delivery === 'delivery' ? 'fa-truck-fast' : 'fa-bag-shopping');
+    const what = its.map(i => `${i.qty} ${i.unit} de ${i.name}`).join(', ');
+    notify(producerId, 'Nouvelle commande', `Commande n°${shortId(o.id)} : ${what} — ${fcfa(o.total)}. Confirmez quand c'est prêt : GreenFlow vient récupérer les produits chez vous.`, '#/dashboard/orders', 'fa-receipt');
+    notifyAdmins('Nouvelle commande', `n°${shortId(o.id)} · ${buyer.name} · ${what} chez ${o.producerName} · ${fcfa(orderToPay(o))} à encaisser à la livraison.`, '#/admin/orders', 'fa-truck-fast');
     return o;
   },
-  /* Commande directe d'un seul produit (bouton « Livraison »). */
+  /* Commande directe d'un seul produit (bouton « Commander »). */
   direct(buyer, productId, qty, details) {
     const p = Store.product(productId);
     if (!p || p.status !== 'active') return { error: "Ce produit n'est plus disponible." };
     if (p.producerId === buyer.id) return { error: 'Vous ne pouvez pas commander votre propre produit.' };
     if (qty > p.quantity) return { error: `Il ne reste que ${p.quantity} ${p.unit}.` };
-    const o = this.create(buyer, p.producerId, [{ p, qty }], details); Store.save(); return { order: o };
+    const sub = p.price * qty, c = commerce();
+    if (c.minOrder > 0 && sub < c.minOrder) return { error: `Commande minimum : ${fcfa(c.minOrder)} de produits.` };
+    const o = this.create(buyer, p.producerId, [{ p, qty }], Object.assign({}, details, { deliveryFee: deliveryFeeFor(sub) })); Store.save(); return { order: o };
   },
+  /* Le vendeur confirme ou refuse ; GreenFlow (administrateur) récupère, livre et encaisse ; le client peut annuler tant que c'est en attente. */
   setStatus(orderId, status, actor) {
     const o = Store.order(orderId); if (!o) return { error: 'Commande introuvable.' };
-    if (!(TRANSITIONS[o.status] || []).includes(status)) return { error: `Impossible de passer de « ${STATUS_META[o.status].label} » à « ${STATUS_META[status].label} ».` };
+    if (!(TRANSITIONS[o.status] || []).includes(status)) return { error: `Impossible de passer de « ${STATUS_META[o.status].label} » à « ${(STATUS_META[status] || { label: status }).label} ».` };
     const isProducer = actor.id === o.producerId, isBuyer = actor.id === o.buyerId, isAdmin = actor.role === 'admin';
-    if (isBuyer && !isProducer && !(status === 'cancelled' && o.status === 'pending')) return { error: "L'acheteur ne peut annuler qu'une commande en attente." };
-    if (!isProducer && !isBuyer && !isAdmin) return { error: "Vous n'avez pas le droit de modifier cette commande." };
+    if (!isAdmin) {
+      if (!isProducer && !isBuyer) return { error: "Vous n'avez pas le droit de modifier cette commande." };
+      if (o.status !== 'pending') return { error: "La commande est déjà confirmée : contactez GreenFlow pour la modifier." };
+      if (isBuyer && !isProducer && status !== 'cancelled') return { error: "Le client peut seulement annuler une commande en attente." };
+    }
     if (status === 'cancelled') o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.quantity += i.qty; });
-    if (status === 'completed') o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.sold = (p.sold || 0) + i.qty; });
+    if (status === 'delivered') { o.items.forEach(i => { const p = Store.product(i.productId); if (p) p.sold = (p.sold || 0) + i.qty; }); o.payment = { method: 'cash', status: 'confirmed', at: Date.now() }; }
     o.status = status; o.updatedAt = Date.now();
-    o.history.push({ status, at: o.updatedAt, by: isAdmin ? 'admin' : isProducer ? 'producteur' : 'acheteur' });
-    const label = STATUS_META[status].label;
-    if (isProducer || isAdmin) notify(o.buyerId, `Commande ${label.toLowerCase()}`, `Votre commande n°${shortId(o.id)} chez ${o.producerName} est maintenant : ${label}.`, '#/dashboard/orders', STATUS_META[status].icon);
-    if (isBuyer || isAdmin) notify(o.producerId, `Commande ${label.toLowerCase()}`, `La commande n°${shortId(o.id)} de ${o.buyerName} est maintenant : ${label}.`, '#/dashboard/orders', STATUS_META[status].icon);
+    const by = isAdmin ? 'GreenFlow' : isProducer ? 'vendeur' : 'client';
+    o.history.push({ status, at: o.updatedAt, by });
+    const n = shortId(o.id), link = '#/dashboard/orders';
+    const forBuyer = { accepted: `Le vendeur a confirmé votre commande n°${n}. GreenFlow va récupérer vos produits et vous les livrer.`, pickedup: `Vos produits (commande n°${n}) sont en route avec le livreur GreenFlow. Préparez ${fcfa(orderToPay(o))}.`, delivered: `Commande n°${n} livrée. Merci pour votre confiance !`, cancelled: `Votre commande n°${n} a été annulée.` }[status];
+    const forSeller = { pickedup: `GreenFlow a récupéré les produits de la commande n°${n}.`, delivered: `Commande n°${n} livrée au client. Vous recevrez ${fcfa(sellerNet(o))} (après ${orderPct(o)} % de commission).`, cancelled: `La commande n°${n} a été annulée.` }[status];
+    if (!isBuyer && forBuyer) notify(o.buyerId, `Commande ${STATUS_META[status].label.toLowerCase()}`, forBuyer, link, STATUS_META[status].icon);
+    if (!isProducer && forSeller) notify(o.producerId, `Commande ${STATUS_META[status].label.toLowerCase()}`, forSeller, link, STATUS_META[status].icon);
+    if (!isAdmin) notifyAdmins(`Commande ${STATUS_META[status].label.toLowerCase()}`, `n°${n} (${o.producerName}) : ${STATUS_META[status].label} par le ${by}.${status === 'accepted' ? ' À récupérer chez le vendeur.' : ''}`, '#/admin/orders', STATUS_META[status].icon);
+    Store.save(); return { order: o };
+  },
+  /* GreenFlow a payé le vendeur (montant de la vente moins la commission). */
+  setPayout(orderId, actor) {
+    const o = Store.order(orderId); if (!o) return { error: 'Commande introuvable.' };
+    if (actor.role !== 'admin') return { error: "Seul l'administrateur peut enregistrer un paiement au vendeur." };
+    if (o.status !== 'delivered') return { error: "La commande doit d'abord être livrée." };
+    o.payout = { status: 'paid', at: Date.now(), amount: sellerNet(o) }; o.updatedAt = Date.now();
+    notify(o.producerId, 'Paiement reçu', `GreenFlow vous a payé ${fcfa(sellerNet(o))} pour la commande n°${shortId(o.id)}.`, '#/dashboard/sales', 'fa-coins');
     Store.save(); return { order: o };
   }
 };
@@ -2123,12 +2144,11 @@ function productCard(p) {
       <div class="row xs muted" style="gap:10px;margin:4px 0 2px">${(() => { const r = ratingOf(p.id); return r.n ? stars(r.avg, r.n) : ''; })()}<span><i class="fa-solid fa-thumbs-up"></i> ${(p.likes || []).length}</span><span><i class="fa-regular fa-comment"></i> ${productReviews(p.id).length}</span></div>
       <div class="pmeta">
         <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}</span>
-        <span><i class="fa-solid fa-location-dot"></i>${esc(p.location)}</span>
         <span><i class="fa-solid fa-boxes-stacked"></i>${num(p.quantity)} ${esc(p.unit)} disponible(s)</span>
       </div>
       <div class="pcard-actions">
         <button class="btn btn-primary" data-action="add-cart" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i>Ajouter</button>
-        <button class="btn btn-outline" data-action="delivery-request" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}>${(Store.user(p.producerId) || {}).delivers === false ? '<i class="fa-solid fa-bag-shopping"></i>Retrait' : '<i class="fa-solid fa-truck-fast"></i>Livraison'}</button>
+        <button class="btn btn-outline" data-action="delivery-request" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-truck-fast"></i>Commander</button>
       </div>
     </div>
   </article>`;
@@ -2137,14 +2157,13 @@ function emptyState(icon, title, text, action = '') { return `<div class="empty"
 function sortedForHome() { return Store.publicProducts().filter(p => p.quantity > 0).sort((a, b) => ((b.likes || []).length * 5 + b.views) - ((a.likes || []).length * 5 + a.views)); }
 function producerStats(uid) {
   const prods = Store.data.products.filter(p => p.producerId === uid && p.status === 'active');
-  return { products: prods.length, views: prods.reduce((s, p) => s + (p.views || 0), 0), followers: Store.data.users.filter(u => (u.following || []).includes(uid)).length, completed: Store.data.orders.filter(o => o.producerId === uid && o.status === 'completed').length };
+  return { products: prods.length, views: prods.reduce((s, p) => s + (p.views || 0), 0), followers: Store.data.users.filter(u => (u.following || []).includes(uid)).length, completed: Store.data.orders.filter(o => o.producerId === uid && o.status === 'delivered').length };
 }
 
 /* ---------- ACCUEIL ---------- */
 function viewHome() {
   const featured = sortedForHome().slice(0, 8);
   const pubs = Store.publicProducts();
-  const cities = new Set(pubs.map(p => cityOf(p.location)));
   const producers = Store.producers().map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => b.s.views - a.s.views).slice(0, 4);
   const latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   return `
@@ -2152,18 +2171,18 @@ function viewHome() {
     <div class="container hero-grid">
       <div>
         <span class="eyebrow"><i class="fa-solid fa-location-dot"></i> Douala, Cameroun · Marketplace agricole</span>
-        <h1>Du champ au marché. <span>Sans intermédiaires inutiles.</span></h1>
-        <p class="lead">GreenFlow met en relation directe agriculteurs, coopératives et pêcheurs avec les restaurants, commerçants, grossistes et familles du Cameroun : des produits plus frais pour les acheteurs, des prix plus justes pour les producteurs.</p>
+        <h1>Du champ à votre porte. <span>Livré par GreenFlow.</span></h1>
+        <p class="lead">Commandez les produits frais des agriculteurs, éleveurs et pêcheurs du Cameroun. GreenFlow les récupère chez le vendeur et vous les livre à Douala. Vous payez à la livraison, après avoir vu vos produits.</p>
         <div class="row">
           <a href="#/market" class="btn btn-primary btn-lg"><i class="fa-solid fa-store"></i>Explorer la marketplace</a>
           <button class="btn btn-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir producteur</button>
         </div>
-        <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livraison moto, taxi, camion, voiture</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
+        <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow</span><span><i class="fa-solid fa-coins"></i>Paiement à la livraison</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
       </div>
       <div class="hero-visual">
         <div class="hero-img">${heroVisual()}</div>
         <div class="float-card a"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${plural(pubs.length, 'produit disponible', 'produits disponibles')}</b><span class="muted">${latest ? 'Dernier ajout : ' + esc(latest.name) : 'Soyez le premier producteur'}</span></span></div>
-        <div class="float-card b"><span class="ic"><i class="fa-solid fa-mobile-screen"></i></span><span><b>MoMo · Orange Money</b><span class="muted">Payez le producteur directement</span></span></div>
+        <div class="float-card b"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>Paiement à la livraison</b><span class="muted">${deliveryText()}</span></span></div>
       </div>
     </div>
   </section>
@@ -2184,8 +2203,8 @@ function viewHome() {
 
   <section class="section alt textured" id="how">
     <div class="container">
-      <div class="section-head"><div><span class="kicker">Comment ça marche</span><h2>Simple, direct, transparent</h2><p>Quatre étapes du champ à votre cuisine, boutique ou restaurant.</p></div></div>
-      <div class="steps">${[['fa-user-plus', 'Créez un compte', 'Inscrivez-vous comme acheteur ou producteur en moins d\'une minute.'], ['fa-camera', 'Le producteur publie', 'Photos, prix en FCFA, quantité et localisation de la récolte.'], ['fa-cart-shopping', "L'acheteur commande", 'Ajout au panier et commande, ou contact direct sur WhatsApp.'], ['fa-handshake', 'Échange direct', 'Le producteur accepte, prépare et remet la commande. Chacun suit le statut.']]
+      <div class="section-head"><div><span class="kicker">Comment ça marche</span><h2>Simple et sans souci</h2><p>Quatre étapes du champ à votre cuisine ou votre restaurant.</p></div></div>
+      <div class="steps">${[['fa-user-plus', 'Créez un compte', "Inscrivez-vous comme client ou comme vendeur en moins d'une minute."], ['fa-camera', 'Le vendeur publie', 'Photos, prix en FCFA et quantité disponible.'], ['fa-cart-shopping', 'Vous commandez', 'Ajoutez au panier et indiquez où livrer.'], ['fa-truck-fast', 'GreenFlow livre', 'Nous récupérons les produits chez le vendeur et vous les livrons. Vous payez à la livraison.']]
         .map((s, i) => `<div class="step"><span class="num">0${i + 1}</span><div class="ic"><i class="fa-solid ${s[0]}"></i></div><h3>${s[1]}</h3><p>${s[2]}</p></div>`).join('')}</div>
     </div>
   </section>
@@ -2195,10 +2214,10 @@ function viewHome() {
       <div class="benefit-card farmers">
         <h3><i class="fa-solid fa-tractor"></i>Pour les producteurs</h3>
         <ul>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Vendez en direct</b> aux restaurants, commerçants et familles, sans marge d'intermédiaire.</span></li>
+          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Vendez à toute la ville</b> : GreenFlow trouve les clients, vient chercher vos produits et les livre.</span></li>
           <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Fixez vos prix</b> et gérez votre stock depuis votre téléphone.</span></li>
           <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Photographiez vos produits</b> directement avec l'appareil photo.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">100 % gratuit</b> : aucun abonnement, aucune commission.</span></li>
+          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Sans abonnement</b> : GreenFlow prend seulement ${commerce().commissionPct} % sur ce qui est vendu et livré.</span></li>
         </ul>
         <button class="btn btn-white" data-action="become-producer">Commencer à vendre <i class="fa-solid fa-arrow-right"></i></button>
       </div>
@@ -2207,8 +2226,8 @@ function viewHome() {
         <ul>
           <li><i class="fa-solid fa-circle-check"></i><span><b>Des produits plus frais</b>, directement de la ferme, de l'étang ou de la coopérative.</span></li>
           <li><i class="fa-solid fa-circle-check"></i><span><b>Des prix transparents</b> en FCFA, avec unité et quantité disponible.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Connaissez votre producteur</b> : localisation, profil, numéro de téléphone, avis des acheteurs.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Suivez chaque commande</b> d'« en attente » à « terminée ».</span></li>
+          <li><i class="fa-solid fa-circle-check"></i><span><b>Livré chez vous par GreenFlow</b> : ${deliveryText()}. Vous payez à la livraison.</span></li>
+          <li><i class="fa-solid fa-circle-check"></i><span><b>Suivez chaque commande</b> d'« en attente » à « livrée ».</span></li>
         </ul>
         <a href="#/market" class="btn btn-primary">Voir les produits <i class="fa-solid fa-arrow-right"></i></a>
       </div>
@@ -2221,7 +2240,7 @@ function viewHome() {
         <div class="stat"><span class="ic"><i class="fa-solid fa-tractor"></i></span><span><b>${num(Store.producers().length)}</b><span>Producteurs</span></span></div>
         <div class="stat"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${num(pubs.length)}</b><span>Annonces actives</span></span></div>
         <div class="stat"><span class="ic"><i class="fa-solid fa-receipt"></i></span><span><b>${num(Store.data.orders.length)}</b><span>Commandes passées</span></span></div>
-        <div class="stat"><span class="ic"><i class="fa-solid fa-map-location-dot"></i></span><span><b>${num(cities.size)}</b><span>Villes couvertes</span></span></div>
+        <div class="stat"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>${num(Store.data.orders.filter(o => o.status === 'delivered').length)}</b><span>Commandes livrées</span></span></div>
       </div>
       <p class="xs muted center mt-1"><i class="fa-solid fa-signal"></i> Chiffres calculés en direct à partir des données de la plateforme.</p>
     </div>
@@ -2231,7 +2250,7 @@ function viewHome() {
       <div class="section-head"><div><span class="kicker">Producteurs</span><h2>Ils vendent sur GreenFlow</h2></div><a href="#/producers" class="btn btn-ghost">Tous les producteurs <i class="fa-solid fa-arrow-right"></i></a></div>
       <div class="producer-cards">${producers.map(({ u, s }) => `
         <a class="producer-row" href="#/producer/${u.id}" style="color:inherit">${avatarHtml(u, 'md')}
-          <span style="min-width:0"><b style="display:block">${esc(u.farmName)}</b><span class="small muted"><i class="fa-solid fa-location-dot"></i> ${esc(u.location)}</span><br><span class="xs muted">${plural(s.products, 'produit', 'produits')} · ${num(s.views)} vues</span></span>
+          <span style="min-width:0"><b style="display:block">${esc(u.farmName)}</b><span class="xs muted">${plural(s.products, 'produit', 'produits')} · ${num(s.views)} vues</span></span>
           ${isSpark(u) ? '<span class="badge spark" style="margin-left:auto">Spark</span>' : ''}</a>`).join('')}</div>
     </div></section>` : ''}
 
@@ -2242,7 +2261,7 @@ function viewHome() {
         <span class="kicker">À propos de GreenFlow</span>
         <h2 style="font-size:clamp(24px,3vw,34px)">Conçu à Douala pour l'agriculture camerounaise</h2>
         <p class="muted">Les produits agricoles passent souvent par plusieurs intermédiaires avant d'arriver chez l'acheteur final. Chaque étape augmente le prix, réduit le revenu du producteur et retarde l'arrivée des produits frais.</p>
-        <p class="muted">GreenFlow permet aux producteurs de publier leur récolte et aux acheteurs de les trouver, commander et contacter directement — à Douala et dans les bassins de production voisins.</p>
+        <p class="muted">GreenFlow permet aux producteurs de publier leur récolte et aux clients de la commander. Notre équipe récupère les produits chez le vendeur et les livre à Douala : le client paie à la livraison, le vendeur est payé par GreenFlow.</p>
         <div class="values">
           <div class="value"><i class="fa-solid fa-scale-balanced"></i><span><b>Prix justes</b><span>Le producteur fixe son prix.</span></span></div>
           <div class="value"><i class="fa-solid fa-leaf"></i><span><b>Fraîcheur</b><span>Des circuits plus courts.</span></span></div>
@@ -2263,9 +2282,8 @@ function viewHome() {
 function filteredProducts(s) {
   const q = s.q.trim().toLowerCase(); let list = Store.publicProducts();
   if (s.cat !== 'all') list = list.filter(p => p.category === s.cat);
-  if (s.loc !== 'all') list = list.filter(p => cityOf(p.location) === s.loc);
   const max = Number(s.maxPrice); if (s.maxPrice !== '' && max > 0) list = list.filter(p => p.price <= max);
-  if (q) list = list.filter(p => { const pr = Store.user(p.producerId); return [p.name, p.description, p.location, catOf(p.category).name, pr ? Auth.displayName(pr) : ''].join(' ').toLowerCase().includes(q); });
+  if (q) list = list.filter(p => { const pr = Store.user(p.producerId); return [p.name, p.description, catOf(p.category).name, pr ? Auth.displayName(pr) : ''].join(' ').toLowerCase().includes(q); });
   const sorters = { recommended: (a, b) => (isFeatured(b) - isFeatured(a)) || ((b.quantity > 0) - (a.quantity > 0)) || (b.views - a.views), newest: (a, b) => b.createdAt - a.createdAt, 'price-asc': (a, b) => a.price - b.price, 'price-desc': (a, b) => b.price - a.price };
   return list.sort(sorters[s.sort] || sorters.recommended);
 }
@@ -2273,8 +2291,7 @@ function viewMarket(r) {
   const s = UI.market;
   if (r.query.get('cat')) { s.cat = CATEGORIES.some(c => c.id === r.query.get('cat')) ? r.query.get('cat') : 'all'; s.page = 1; }
   if (r.query.get('q') !== null) { s.q = r.query.get('q'); s.page = 1; }
-  const all = Store.publicProducts(); const cities = [...new Set(all.map(p => cityOf(p.location)))].sort();
-  if (s.loc !== 'all' && !cities.includes(s.loc)) s.loc = 'all';
+  const all = Store.publicProducts();
   return `
   <div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Marketplace</div>
     <div class="row between"><div><h1>Marketplace</h1><p>Des produits agricoles frais, directement des producteurs.</p></div><a href="#/ai" class="btn btn-outline"><i class="fa-solid fa-robot"></i>Demander à GreenFlow AI</a></div></div></div>
@@ -2286,8 +2303,7 @@ function viewMarket(r) {
     </aside>
     <div>
       <div class="toolbar">
-        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label for="m-search" class="sr-only">Rechercher</label><input id="m-search" class="input" type="search" placeholder="Produit, producteur, ville" value="${esc(s.q)}" data-market="q" autocomplete="off"></div>
-        <label for="m-loc" class="sr-only">Localisation</label><select id="m-loc" class="input" style="width:auto;min-width:160px" data-market="loc"><option value="all">Toutes les villes</option>${cities.map(c => `<option ${s.loc === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label for="m-search" class="sr-only">Rechercher</label><input id="m-search" class="input" type="search" placeholder="Produit ou producteur" value="${esc(s.q)}" data-market="q" autocomplete="off"></div>
         <label for="m-sort" class="sr-only">Trier</label><select id="m-sort" class="input" style="width:auto;min-width:160px" data-market="sort">${[['recommended', 'Recommandés'], ['newest', 'Plus récents'], ['price-asc', 'Prix croissant'], ['price-desc', 'Prix décroissant']].map(o => `<option value="${o[0]}" ${s.sort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
       </div>
       <div class="chips mobile-only mb-2" id="cat-chips">${catChipsHtml()}</div>
@@ -2364,11 +2380,10 @@ function openProductModal(id, countView = true, imgIndex = 0) {
       ${p.quality ? qualityHtml(p.quality) : ''}
       <dl class="spec">
         <dt>Disponible</dt><dd>${p.quantity > 0 ? `<span class="badge green">${num(p.quantity)} ${esc(p.unit)} en stock</span>` : '<span class="badge red">Rupture de stock</span>'}</dd>
-        <dt>Localisation</dt><dd><i class="fa-solid fa-location-dot" style="color:var(--primary)"></i> ${esc(p.location)}</dd>
-        <dt>Conservation</dt><dd>${esc(storageOf(p.storage).name)}</dd><dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>${pr && pr.whatsapp ? `<dt>Téléphone</dt><dd>${phoneHtml(pr.whatsapp)}</dd>` : ''}
+        <dt>Conservation</dt><dd>${esc(storageOf(p.storage).name)}</dd><dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>
       </dl>
-      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b><br><span class="small muted">${esc(pr.location)} · ${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
-      ${shopInfoHtml(pr, { map: true })}
+      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b><br><span class="small muted">${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
+      ${greenflowDeliveryBox()}
       ${own ? `<div class="row mt-2"><a class="btn btn-primary" href="#/dashboard/product-form?id=${p.id}"><i class="fa-solid fa-pen"></i>Modifier le produit</a></div>` : `
       <div class="row mt-2"><div class="qty" role="group" aria-label="Quantité">
         <button type="button" data-action="qty-step" data-target="pd-qty" data-step="-1" aria-label="Diminuer">−</button>
@@ -2376,7 +2391,7 @@ function openProductModal(id, countView = true, imgIndex = 0) {
         <button type="button" data-action="qty-step" data-target="pd-qty" data-step="1" aria-label="Augmenter">+</button></div><span class="small muted">${esc(p.unit)}</span></div>
       <div class="row mt-2">
         <button class="btn btn-primary" style="flex:1" data-action="add-cart-qty" data-id="${p.id}" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-cart-plus"></i>Ajouter au panier</button>
-        <button class="btn btn-outline" style="flex:1" data-action="delivery-request" data-id="${p.id}" data-qty-from="pd-qty" ${p.quantity <= 0 ? 'disabled' : ''}>${pr && pr.delivers === false ? '<i class="fa-solid fa-bag-shopping"></i>Commander (retrait)' : '<i class="fa-solid fa-truck-fast"></i>Livraison'}</button>
+        <button class="btn btn-outline" style="flex:1" data-action="delivery-request" data-id="${p.id}" data-qty-from="pd-qty" ${p.quantity <= 0 ? 'disabled' : ''}><i class="fa-solid fa-truck-fast"></i>Commander</button>
       </div>
       <div class="row mt-1">
         <button class="btn btn-ghost btn-sm ${(p.likes || []).includes(user && user.id) ? 'liked' : ''}" data-action="toggle-like" data-id="${p.id}"><i class="fa-${(p.likes || []).includes(user && user.id) ? 'solid' : 'regular'} fa-thumbs-up"></i>J'aime · ${(p.likes || []).length}</button>
@@ -2410,35 +2425,44 @@ function reviewsHtml(p, user) {
     <div class="mt-2">${list.map(c => { const a = Store.user(c.userId); return `<div class="review"><div class="row between"><span class="row" style="gap:8px">${avatarHtml(a)}<span><b class="small">${esc(c.userName)}</b>${c.userId === p.producerId ? ' <span class="badge green">Producteur</span>' : ''}<br><span class="xs muted">${timeAgo(c.at)}</span></span></span>${c.rating ? stars(c.rating) : ''}</div>
       <p class="small mt-1 mb-0" style="white-space:pre-wrap">${esc(c.text)}</p>${user && (user.id === c.userId || user.role === 'admin') ? `<button class="btn btn-ghost btn-xs mt-1" data-action="delete-review" data-id="${c.id}" data-pid="${p.id}"><i class="fa-regular fa-trash-can"></i>Supprimer</button>` : ''}</div>`; }).join('') || '<p class="small muted">Soyez le premier à donner votre avis.</p>'}</div></div>`;
 }
-/* Demande de livraison : l'acheteur écrit où livrer ; le vendeur choisit le moyen de transport. */
+/* Livraison GreenFlow : affichée sur la fiche produit. */
+function greenflowDeliveryBox() {
+  return `<div class="shop-box"><div class="shop-info"><span class="si-ic"><i class="fa-solid fa-truck-fast"></i></span><div class="si-tx"><b>Livré par GreenFlow</b><br><span class="small">${deliveryText()}.</span><br><span class="xs muted">Nous récupérons les produits chez le vendeur et vous les livrons. Paiement à la livraison, en espèces.</span></div></div></div>`;
+}
+/* Récapitulatif : produits + livraison = à payer à la livraison. */
+function payRecapHtml(sub, id = '') {
+  const fee = deliveryFeeFor(sub);
+  return `<div class="pay-recap" ${id ? `id="${id}"` : ''}><div class="row between small"><span>Produits</span><span>${fcfa(sub)}</span></div>
+    <div class="row between small mt-1"><span>Livraison GreenFlow</span><span>${fee ? fcfa(fee) : '<b style="color:var(--primary)">Offerte</b>'}</span></div>
+    <div class="row between mt-1" style="font-size:18px;font-weight:800;border-top:1px solid var(--border);padding-top:10px"><span>À payer à la livraison</span><span style="color:var(--secondary)">${fcfa(sub + fee)}</span></div></div>`;
+}
+function deliveryFormFields(user, p) {
+  const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  return `<div class="field full"><label for="${p}-addr">Où livrer ? <span class="req">*</span></label><textarea id="${p}-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie)">${esc(user.lastAddress || '')}</textarea></div>
+      <div class="field"><label for="${p}-phone">Votre téléphone <span class="req">*</span></label><input id="${p}-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"><p class="help">Le livreur GreenFlow vous appelle en arrivant.</p></div>
+      <div class="field"><label for="${p}-date">Date souhaitée</label><input id="${p}-date" name="date" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${tomorrow}"></div>
+      <div class="field full"><label for="${p}-note">Instructions pour le livreur</label><textarea id="${p}-note" name="note" maxlength="300" style="min-height:60px" placeholder="Facultatif (ex. appelez-moi en arrivant, portail bleu)"></textarea></div>`;
+}
 function openDeliveryModal(id, qty = 1) {
   const p = Store.product(id); if (!p) return toast('Produit introuvable.', 'error');
   const user = Auth.current();
   if (!user) { SS.setItem('gf_after_login', '#/market?p=' + id); toast('Connectez-vous pour commander.', 'info'); return go('#/login'); }
   if (user.id === p.producerId) return toast("C'est votre propre produit.", 'info');
-  if (user.role === 'admin') return toast('Utilisez un compte acheteur ou producteur pour commander.', 'info');
+  if (user.role === 'admin') return toast('Utilisez un compte client pour commander.', 'info');
   const pr = Store.user(p.producerId); qty = clampInt(qty, 1, Math.max(1, p.quantity));
-  const pickup = pr && pr.delivers === false;
-  const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
-  openModal(`${modalHead(pickup ? '<i class="fa-solid fa-bag-shopping" style="color:var(--primary)"></i> Commander (retrait)' : '<i class="fa-solid fa-truck-fast" style="color:var(--primary)"></i> Demander une livraison')}
-  <form class="modal-body" data-form="delivery" data-id="${p.id}" data-pickup="${pickup ? '1' : ''}" novalidate>
-    <div class="producer-mini mb-2"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="small muted">${esc(Auth.displayName(pr))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span></div>${pr && pr.whatsapp ? `<p class="small mb-2">Vendeur : ${phoneHtml(pr.whatsapp)}</p>` : ''}
-    ${pickup ? `<div class="notice info mb-2"><i class="fa-solid fa-circle-info"></i><p>Ce vendeur <b>ne livre pas</b>. Vous récupérez la commande ${pr.hasShop ? 'à sa boutique' : 'à un lieu convenu par téléphone'}.</p></div>${shopInfoHtml({ hasShop: pr.hasShop, shopAddress: pr.shopAddress, shopHours: pr.shopHours, shopLat: pr.shopLat, shopLng: pr.shopLng })}` : (pr && pr.deliveryZones ? `<p class="small mb-2"><b>Zones et frais du vendeur :</b> ${esc(pr.deliveryZones)}</p>` : '')}
+  const c = commerce();
+  openModal(`${modalHead('<i class="fa-solid fa-truck-fast" style="color:var(--primary)"></i> Commander')}
+  <form class="modal-body" data-form="delivery" data-id="${p.id}" novalidate>
+    <div class="producer-mini mb-2"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="small muted">${esc(Auth.displayName(pr))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span></div>
     <div class="form-grid">
-      <div class="field"><label for="dl-qty">Quantité (${esc(p.unit)}) <span class="req">*</span></label><input id="dl-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}" data-change="dl-total"></div>
-      <div class="field"><label for="dl-date">${pickup ? 'Date de retrait' : 'Date souhaitée'}</label><input id="dl-date" name="date" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${tomorrow}"></div>
-      ${pickup ? '' : `<div class="field full"><span class="label">Moyen de livraison</span><p class="small mb-0">${sellerModesText(pr) ? `Le vendeur livre par <b>${esc(sellerModesText(pr))}</b> et choisit le moyen adapté à votre commande.` : 'Le vendeur choisit le moyen de livraison adapté à votre commande.'}</p></div>
-      <div class="field full"><label for="dl-addr">Où livrer ? <span class="req">*</span></label><textarea id="dl-addr" name="address" maxlength="200" style="min-height:70px" placeholder="Quartier, rue, point de repère (ex. Bonamoussadi, derrière la pharmacie)">${esc(user.location || '')}</textarea>
-        <input type="hidden" name="geoLat"><input type="hidden" name="geoLng">
-        <div class="row mt-1" style="gap:8px"><button type="button" class="btn btn-outline btn-sm" data-action="geo-fill" data-lat="geoLat" data-lng="geoLng"><i class="fa-solid fa-location-dot"></i>Partager ma position GPS</button><span class="xs muted geo-status"></span></div><div class="map-prev"></div></div>`}
-      <div class="field"><label for="dl-phone">Votre téléphone <span class="req">*</span></label><input id="dl-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
-      <div class="field"><label for="dl-pay">Paiement <span class="req">*</span></label><select id="dl-pay" name="payMethod">${PAY_METHODS.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
-      <div class="field full"><label for="dl-msg">Votre message au producteur</label><textarea id="dl-msg" name="note" maxlength="400" style="min-height:70px" placeholder="${pickup ? 'ex. Je passe demain vers 10 h' : 'ex. Livrez avant 10 h, appelez-moi en arrivant'}"></textarea></div>
+      <div class="field"><label for="dl-qty">Quantité (${esc(p.unit)}) <span class="req">*</span></label><input id="dl-qty" name="qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="${qty}" data-change="dl-total" data-price="${p.price}"></div>
+      ${deliveryFormFields(user, 'dl')}
     </div>
-    <div class="row between mb-2" style="font-weight:800;font-size:17px"><span>Total produits</span><span id="dl-total" style="color:var(--secondary)">${fcfa(p.price * qty)}</span></div>
-    <p class="xs muted">${pickup ? '' : 'Les frais de transport sont fixés avec le producteur. '}Le paiement se fait directement au producteur (MoMo, Orange Money ou espèces).</p>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i>${pickup ? 'Envoyer la commande' : 'Envoyer la demande'}</button></div>
-  </form>`, { label: pickup ? 'Commande en retrait' : 'Demande de livraison' });
+    ${payRecapHtml(p.price * qty, 'dl-recap')}
+    ${c.minOrder > 0 ? `<p class="xs muted mt-1">Commande minimum : ${fcfa(c.minOrder)} de produits.</p>` : ''}
+    <p class="xs muted mt-1"><i class="fa-solid fa-coins"></i> Vous payez <b>à la livraison</b>, en espèces, au livreur GreenFlow. Le paiement Mobile Money en ligne arrivera bientôt.</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-action="close-modal">Annuler</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i>Confirmer la commande</button></div>
+  </form>`, { label: 'Commander' });
 }
 function openReportModal(id) {
   const p = Store.product(id); if (!p) return;
@@ -2485,12 +2509,12 @@ function openAdminSetup(fromDemo) {
 /* ---------- PRODUCTEURS ---------- */
 function viewProducers() {
   const q = UI.producersQ.toLowerCase();
-  const list = Store.producers().filter(u => !q || [u.farmName, u.name, u.location, u.bio].join(' ').toLowerCase().includes(q)).map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => (isSpark(b.u) - isSpark(a.u)) || b.s.views - a.s.views);
+  const list = Store.producers().filter(u => !q || [u.farmName, u.name, u.bio].join(' ').toLowerCase().includes(q)).map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => (isSpark(b.u) - isSpark(a.u)) || b.s.views - a.s.views);
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Producteurs</div><h1>Producteurs</h1><p>Fermes, coopératives et pêcheries qui vendent sur GreenFlow.</p></div></div>
   <div class="container section tight">
-    <form class="toolbar" data-form="producer-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label for="pr-search" class="sr-only">Rechercher un producteur</label><input id="pr-search" name="q" class="input" type="search" placeholder="Nom ou ville" value="${esc(UI.producersQ)}"></div><button class="btn btn-primary" type="submit">Rechercher</button></form>
+    <form class="toolbar" data-form="producer-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label for="pr-search" class="sr-only">Rechercher un producteur</label><input id="pr-search" name="q" class="input" type="search" placeholder="Nom de la ferme" value="${esc(UI.producersQ)}"></div><button class="btn btn-primary" type="submit">Rechercher</button></form>
     ${list.length ? `<div class="producer-cards">${list.map(({ u, s }) => `<div class="card card-pad">
-      <div class="row" style="flex-wrap:nowrap">${avatarHtml(u, 'md')}<div style="min-width:0"><b>${esc(u.farmName)}</b> ${isSpark(u) ? '<span class="badge spark">Spark</span>' : ''}${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="small muted"><i class="fa-solid fa-location-dot"></i> ${esc(u.location)}</span></div></div>
+      <div class="row" style="flex-wrap:nowrap">${avatarHtml(u, 'md')}<div style="min-width:0"><b>${esc(u.farmName)}</b> ${isSpark(u) ? '<span class="badge spark">Spark</span>' : ''}${u.example ? ' <span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">Membre depuis ${fmtDate(u.createdAt)}</span></div></div>
       ${u.bio ? `<p class="small muted mt-2">${esc(u.bio)}</p>` : ''}
       <div class="row small muted mb-2"><span><b style="color:var(--text)">${s.products}</b> produits</span>·<span><b style="color:var(--text)">${s.followers}</b> abonnés</span>·<span><b style="color:var(--text)">${s.completed}</b> ventes</span></div>
       <div class="row" style="flex-wrap:nowrap"><a href="#/producer/${u.id}" class="btn btn-outline btn-sm" style="flex:1">Voir le profil</a>${followBtn(u, 'btn-sm')}</div></div>`).join('')}</div>` : emptyState('fa-tractor', 'Aucun producteur trouvé', UI.producersQ ? 'Essayez une autre recherche.' : 'Les producteurs inscrits apparaîtront ici.', '<a href="#/register?role=producer" class="btn btn-primary">Devenir producteur</a>')}
@@ -2509,15 +2533,14 @@ function viewProducerProfile(r) {
   <div class="container">
     <div class="profile-head">${avatarHtml(u, 'lg')}
       <div style="flex:1;min-width:220px;padding-bottom:6px"><h1 style="font-size:28px;margin:0">${esc(u.farmName)}</h1>
-        <span class="muted"><i class="fa-solid fa-location-dot"></i> ${esc(u.location)} · Membre depuis ${fmtDate(u.createdAt)}</span> ${u.example ? '<span class="badge demo">Exemple</span>' : ''}</div>
+        <span class="muted">Membre depuis ${fmtDate(u.createdAt)}</span> ${u.example ? '<span class="badge demo">Exemple</span>' : ''}</div>
       <div class="row" style="padding-bottom:6px">
         ${followBtn(u)}
-        ${u.whatsapp ? phoneHtml(u.whatsapp) : ''}
       </div></div>
     ${u.bio ? `<p class="mt-2" style="max-width:760px;white-space:pre-wrap">${esc(u.bio)}</p>` : ''}
-    <div style="max-width:760px" class="mt-2">${shopInfoHtml(u, { map: true })}</div>
+    <div style="max-width:760px" class="mt-2">${greenflowDeliveryBox()}</div>
     <div class="pstats"><div><b>${s.products}</b><span>Produits</span></div><div><b>${num(s.views)}</b><span>Vues</span></div><div><b>${s.followers}</b><span>Abonnés</span></div><div><b>${s.completed}</b><span>Ventes</span></div></div>
-    <div class="row between"><h2 style="font-size:22px;margin:0">Produits</h2><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.location + ', Cameroun')}"><i class="fa-solid fa-map-location-dot"></i>Voir ${esc(cityOf(u.location))} sur la carte</a></div>
+    <div class="row between"><h2 style="font-size:22px;margin:0">Produits</h2></div>
     <div class="mt-2 mb-3">${prods.length ? `<div class="grid-products">${prods.map(productCard).join('')}</div>` : emptyState('fa-seedling', 'Aucun produit', "Ce producteur n'a pas d'annonce active.")}</div>
   </div>`;
 }
@@ -2546,12 +2569,13 @@ function viewPricing() {
 /* ---------- CONTACT + FAQ ---------- */
 const FAQ = [
   ["Qu'est-ce que GreenFlow ?", 'Une marketplace agricole basée à Douala qui relie directement les producteurs (agriculteurs, coopératives, pêcheurs, éleveurs) aux acheteurs (familles, restaurants, commerçants, grossistes).'],
-  ['Comment passer une commande ?', 'Ajoutez des produits au panier, ouvrez le panier et confirmez. Le producteur reçoit la commande, l\'accepte et met à jour son statut jusqu\'à « terminée ». Vous suivez chaque étape dans votre tableau de bord.'],
-  ['Comment se passe le paiement ?', 'GreenFlow ne traite pas les paiements en ligne. Acheteur et producteur s\'entendent directement (à la remise, Mobile Money). Confirmez toujours prix et quantité par écrit avant de payer.'],
+  ['Comment passer une commande ?', "Ajoutez des produits au panier, indiquez où livrer et confirmez. Le vendeur confirme que les produits sont prêts, GreenFlow les récupère chez lui et vous les livre. Vous suivez chaque étape dans votre tableau de bord."],
+  ['Comment se passe le paiement ?', "Vous payez GreenFlow à la livraison, en espèces, après avoir vu vos produits. Le prix affiché comprend les produits ; la livraison s'ajoute selon le tarif indiqué. Le paiement Mobile Money en ligne arrivera bientôt."],
+  ['Comment le vendeur est-il payé ?', "Après la livraison, GreenFlow paie le vendeur : le montant de la vente moins la commission GreenFlow. Le vendeur voit chaque montant dans « Historique des ventes »."],
   ['Comment devenir vendeur ?', 'Créez un compte « Producteur », ou utilisez « Devenir producteur » depuis votre profil acheteur. Vous pourrez ensuite publier vos produits avec photos.'],
   ['Comment ajouter des photos à mes produits ?', 'Dans « Ajouter un produit », touchez « Ajouter des photos » : vous pouvez prendre une photo avec le téléphone ou choisir dans la galerie (5 photos maximum). Elles sont compressées automatiquement.'],
-  ['Mes données sont-elles en sécurité ?', 'Les mots de passe sont chiffrés (SHA-256). Les données sont enregistrées sur l\'appareil ; une mise en ligne multi-utilisateurs nécessite un serveur (base de données et authentification serveur).'],
-  ['Que faire en cas de problème avec un produit ?', 'Utilisez le bouton « Signaler » sur l\'annonce. Les administrateurs examinent les signalements et peuvent masquer l\'annonce. Vous pouvez aussi appeler le producteur : son numéro figure sur l\'annonce.']
+  ['Mes données sont-elles en sécurité ?', "La connexion se fait par email vérifié. Votre adresse et votre téléphone ne sont visibles que par vous et l'équipe GreenFlow : le vendeur ne les voit pas. De même, l'adresse et le téléphone du vendeur ne sont pas montrés aux clients."],
+  ['Que faire en cas de problème avec un produit ?', "Vérifiez vos produits à la livraison : s'ils ne conviennent pas, refusez-les au livreur. Vous pouvez aussi utiliser le bouton « Signaler » sur l'annonce, ou contacter GreenFlow depuis la page Contact."]
 ];
 function viewContact() {
   const u = Auth.current(); const c = Store.data.settings.contact;
@@ -2570,7 +2594,6 @@ function viewContact() {
       <p class="xs muted mt-1 mb-0">Votre message est transmis à l'équipe dans l'espace d'administration.</p></form></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
       ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-solid ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
-      ${c.address ? `${gmapEmbed(placeQ(c.address), 240)}<div class="row mt-1" style="gap:6px"><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="${gmapDir(placeQ(c.address))}"><i class="fa-solid fa-route"></i>Itinéraire</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${gmapLink(placeQ(c.address))}">Ouvrir dans Google Maps</a></div>` : ''}
     </div>
   </div>
   <h2 id="faq" class="mt-4" style="font-size:26px">Questions fréquentes</h2>
@@ -2580,7 +2603,7 @@ function viewContact() {
 /* ---------- CONNEXION / INSCRIPTION ---------- */
 function authSide(title, text) {
   return `<aside class="auth-side"><div style="margin-bottom:40px">${brandHtml(false)}</div><h2>${title}</h2><p style="max-width:420px">${text}</p>
-    <ul style="list-style:none;padding:0;display:grid;gap:12px;margin-top:20px"><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Relation directe producteur–acheteur</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Commandes suivies de bout en bout</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Livraison moto, taxi ou camion · paiement MoMo / OM</li></ul></aside>`;
+    <ul style="list-style:none;padding:0;display:grid;gap:12px;margin-top:20px"><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Relation directe producteur–acheteur</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Commandes suivies de bout en bout</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Livraison par GreenFlow · paiement à la livraison</li></ul></aside>`;
 }
 function pwField(id, name, label, auto) {
   return `<div class="field"><label for="${id}">${label} <span class="req">*</span></label><div class="pw-wrap"><input id="${id}" name="${name}" type="password" autocomplete="${auto}">
@@ -2610,11 +2633,8 @@ function viewRegister(r) {
       <div class="field"><label for="r-name">Nom complet <span class="req">*</span></label><input id="r-name" name="name" autocomplete="name" maxlength="60"></div>
       <div class="field producer-only ${role === 'producer' ? '' : 'hidden'}"><label for="r-farm">Nom de la ferme / entreprise <span class="req">*</span></label><input id="r-farm" name="farmName" maxlength="60" placeholder="ex. Ferme de la Vallée"></div>
       <div class="field"><label for="r-email">Email <span class="req">*</span></label><input id="r-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
-      <div class="form-grid">
-        <div class="field"><label for="r-phone">Numéro de téléphone <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Facultatif pour les acheteurs.</p></div>
-        <div class="field"><label for="r-loc">Localisation <span class="req">*</span></label><select id="r-loc" name="location"><option value="">Choisir</option>${CITIES.map(c => `<option>${c}</option>`).join('')}</select></div>
-      </div>
-      <div class="producer-only ${role === 'producer' ? '' : 'hidden'}"><div class="form-grid">${shopFieldsHtml(null, 'r')}</div></div>
+      <div class="field"><label for="r-phone">Numéro de téléphone <span class="req producer-only ${role === 'producer' ? '' : 'hidden'}">*</span></label><input id="r-phone" name="whatsapp" type="tel" placeholder="6XX XXX XXX" autocomplete="tel"><p class="help">Numéro camerounais. Visible seulement par l'équipe GreenFlow.</p></div>
+      <div class="producer-only ${role === 'producer' ? '' : 'hidden'}"><div class="form-grid">${pickupFieldsHtml(null, 'r')}</div></div>
       ${pwField('r-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
       ${pwField('r-pw2', 'password2', 'Confirmer le mot de passe', 'new-password')}
       <div class="field"><label class="check"><input type="checkbox" name="terms"> J'accepte les conditions d'utilisation de GreenFlow.</label></div>
@@ -2631,12 +2651,12 @@ function viewCart() {
   const user = Auth.current(); const groups = {};
   valid.forEach(l => { (groups[l.p.producerId] = groups[l.p.producerId] || []).push(l); });
   const total = valid.reduce((s, l) => s + l.p.price * Math.min(l.qty, l.p.quantity), 0);
-  return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Panier</div><h1>Votre panier</h1><p>Les commandes sont réparties automatiquement par producteur.</p></div></div>
+  return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Panier</div><h1>Votre panier</h1><p>Livré chez vous par GreenFlow, payé à la livraison.</p></div></div>
   <div class="container section tight">${!lines.length ? emptyState('fa-basket-shopping', 'Votre panier est vide', 'Parcourez la marketplace et ajoutez des produits frais.', '<a href="#/market" class="btn btn-primary">Explorer la marketplace</a>') : `
     <div class="grid-2"><div>
       ${invalid.length ? `<div class="notice mb-2"><i class="fa-solid fa-triangle-exclamation"></i><p>${invalid.length} article(s) ne sont plus disponibles et ne seront pas commandés. <button class="btn btn-ghost btn-xs" data-action="cart-clean">Les retirer</button></p></div>` : ''}
       ${Object.entries(groups).map(([pid, ls]) => { const pr = Store.user(pid); return `<div class="card card-pad mb-2">
-        <div class="card-title"><span class="row">${avatarHtml(pr)}<span><span style="font-size:15px">${esc(Auth.displayName(pr))}</span><br><span class="xs muted" style="font-weight:500">${esc(pr ? pr.location : '')}</span></span></span><span class="small">${fcfa(ls.reduce((s, l) => s + l.p.price * l.qty, 0))}</span></div>
+        <div class="card-title"><span class="row">${avatarHtml(pr)}<span><span style="font-size:15px">${esc(Auth.displayName(pr))}</span></span></span><span class="small">${fcfa(ls.reduce((s, l) => s + l.p.price * l.qty, 0))}</span></div>
         ${ls.map(l => `<div class="list-item"><span class="thumb">${img(cover(l.p), l.p.name, catOf(l.p.category).id)}</span>
           <div style="flex:1;min-width:0"><button style="all:unset;cursor:pointer;font-weight:600" data-action="open-product" data-id="${l.p.id}">${esc(l.p.name)}</button><br><span class="small muted">${fcfa(l.p.price)} / ${esc(l.p.unit)} · ${num(l.p.quantity)} dispo.</span></div>
           <div class="qty sm" role="group" aria-label="Quantité"><button data-action="cart-step" data-id="${l.p.id}" data-step="-1" aria-label="Diminuer">−</button><input type="number" min="1" max="${l.p.quantity}" value="${l.qty}" data-cart-qty="${l.p.id}" aria-label="Quantité"><button data-action="cart-step" data-id="${l.p.id}" data-step="1" aria-label="Augmenter">+</button></div>
@@ -2648,21 +2668,15 @@ function viewCart() {
     <div><div class="card card-pad" style="position:sticky;top:calc(var(--nav-h) + 16px)">
       <h2 class="card-title">Récapitulatif</h2>
       <div class="row between small"><span>Articles</span><span>${valid.length}</span></div>
-      <div class="row between small mt-1"><span>Producteurs (commandes séparées)</span><span>${Object.keys(groups).length}</span></div>
-      <div class="row between mt-2" style="font-size:18px;font-weight:800;border-top:1px solid var(--border);padding-top:14px"><span>Total</span><span style="color:var(--secondary)">${fcfa(total)}</span></div>
-      ${!user ? `<div class="notice info mt-2"><i class="fa-solid fa-circle-info"></i><p>Connectez-vous ou créez un compte acheteur pour confirmer. Votre panier est conservé.</p></div><a href="#/login" class="btn btn-primary btn-block mt-2" data-action="login-for-checkout">Se connecter pour commander</a>`
-      : user.role === 'admin' ? '<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Le compte administrateur ne passe pas de commandes : utilisez un compte acheteur ou producteur.</p></div>' : `
-      <form data-form="checkout" class="mt-2" novalidate>
-        <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="label mb-1">Remise</legend>
-          <label class="check mb-1"><input type="radio" name="delivery" value="pickup" checked data-change="delivery-change"> Retrait chez le producteur</label>
-          <label class="check"><input type="radio" name="delivery" value="delivery" data-change="delivery-change"> Livraison (moto, taxi, camion, voiture)</label></fieldset>
-        <div class="hidden" id="addr-field"><p class="small muted">Le vendeur choisit le moyen de livraison (moto, taxi, voiture, camion) et vous le verrez dans la commande.</p>
-          <div class="field"><label for="co-addr">Où livrer ? <span class="req">*</span></label><textarea id="co-addr" name="address" maxlength="200" style="min-height:64px" placeholder="Quartier, rue, point de repère"></textarea></div></div>
-        <div class="field"><label for="co-pay">Paiement</label><select id="co-pay" name="payMethod">${PAY_METHODS.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
-        <div class="field"><label for="co-phone">Votre téléphone <span class="req">*</span></label><input id="co-phone" name="phone" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
-        <div class="field"><label for="co-note">Note au producteur</label><textarea id="co-note" name="note" maxlength="300" style="min-height:70px" placeholder="Facultatif"></textarea></div>
+      <div class="row between small mt-1 mb-2"><span>Vendeurs</span><span>${Object.keys(groups).length}</span></div>
+      ${payRecapHtml(total)}
+      ${commerce().minOrder > 0 && total < commerce().minOrder ? `<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Commande minimum : <b>${fcfa(commerce().minOrder)}</b> de produits. Ajoutez encore ${fcfa(commerce().minOrder - total)}.</p></div>` : ''}
+      ${!user ? `<div class="notice info mt-2"><i class="fa-solid fa-circle-info"></i><p>Connectez-vous ou créez un compte pour confirmer. Votre panier est conservé.</p></div><a href="#/login" class="btn btn-primary btn-block mt-2" data-action="login-for-checkout">Se connecter pour commander</a>`
+      : user.role === 'admin' ? '<div class="notice mt-2"><i class="fa-solid fa-circle-info"></i><p>Le compte administrateur ne passe pas de commandes : utilisez un compte client.</p></div>' : `
+      <form data-form="checkout" class="mt-2" novalidate><div class="form-grid">
+        ${deliveryFormFields(user, 'co')}</div>
         <button class="btn btn-primary btn-block btn-lg" type="submit"><i class="fa-solid fa-check"></i>Confirmer la commande</button>
-        <p class="xs muted mt-1 mb-0"><i class="fa-solid fa-mobile-screen"></i> Vous payez directement le producteur par MTN MoMo, Orange Money ou en espèces : son numéro s'affiche dans votre commande.</p>
+        <p class="xs muted mt-1 mb-0"><i class="fa-solid fa-coins"></i> Vous payez <b>à la livraison</b>, en espèces, au livreur GreenFlow.</p>
       </form>`}
     </div></div></div>`}</div>`;
 }
@@ -2699,61 +2713,67 @@ function tracker(o) {
   const idx = STATUS_FLOW.indexOf(o.status);
   return `<div class="tracker" aria-label="Avancement : ${STATUS_META[o.status].label}">${STATUS_FLOW.map((s, i) => `<div class="tstep ${i <= idx ? 'done' : ''}"><span class="dot">${i <= idx ? '<i class="fa-solid fa-check"></i>' : ''}</span>${STATUS_META[s].label}</div>`).join('')}</div>`;
 }
-function actionLabel(s) { return { accepted: 'Accepter', preparing: 'Commencer la préparation', ready: 'Marquer prête', completed: 'Marquer terminée' }[s] || s; }
+function actionLabel(s) { return { accepted: 'Produits prêts : confirmer', pickedup: 'Récupérée chez le vendeur', delivered: 'Livrée et payée' }[s] || s; }
+function orderPersp(o, user) { return user.role === 'admin' ? 'admin' : user.id === o.producerId ? 'producer' : 'buyer'; }
 function orderActions(o, user) {
-  const allowed = TRANSITIONS[o.status] || [];
-  if (user.id === o.producerId || user.role === 'admin') return allowed.map(s => s === 'cancelled'
-    ? `<button class="btn btn-danger btn-sm" data-action="order-status" data-id="${o.id}" data-status="cancelled">${o.status === 'pending' ? '<i class="fa-solid fa-xmark"></i>Refuser' : '<i class="fa-solid fa-ban"></i>Annuler'}</button>`
-    : `<button class="btn btn-primary btn-sm" data-action="order-status" data-id="${o.id}" data-status="${s}"><i class="fa-solid ${STATUS_META[s].icon}"></i>${actionLabel(s)}</button>`).join('');
-  if (user.id === o.buyerId && o.status === 'pending') return `<button class="btn btn-danger btn-sm" data-action="order-status" data-id="${o.id}" data-status="cancelled"><i class="fa-solid fa-xmark"></i>Annuler la commande</button>`;
+  const btn = s => s === 'cancelled'
+    ? `<button class="btn btn-danger btn-sm" data-action="order-status" data-id="${o.id}" data-status="cancelled">${o.status === 'pending' && user.id === o.producerId ? '<i class="fa-solid fa-xmark"></i>Refuser' : '<i class="fa-solid fa-ban"></i>Annuler'}</button>`
+    : `<button class="btn btn-primary btn-sm" data-action="order-status" data-id="${o.id}" data-status="${s}"><i class="fa-solid ${STATUS_META[s].icon}"></i>${actionLabel(s)}</button>`;
+  if (user.role === 'admin') return (TRANSITIONS[o.status] || []).map(btn).join('') + (o.status === 'delivered' && !(o.payout && o.payout.status === 'paid') ? `<button class="btn btn-outline btn-sm" data-action="order-payout" data-id="${o.id}"><i class="fa-solid fa-coins"></i>Vendeur payé (${fcfa(sellerNet(o))})</button>` : '');
+  if (o.status !== 'pending') return '';
+  if (user.id === o.producerId) return ['accepted', 'cancelled'].map(btn).join('');
+  if (user.id === o.buyerId) return `<button class="btn btn-danger btn-sm" data-action="order-status" data-id="${o.id}" data-status="cancelled"><i class="fa-solid fa-xmark"></i>Annuler la commande</button>`;
   return '';
 }
-function deliveryLine(o) {
-  const dm = deliveryOf(o.transport); const q = placeQ(o.address === 'Position GPS partagée' ? '' : o.address, o.geoLat, o.geoLng);
-  const pr = Store.user(o.producerId);
-  if (o.delivery !== 'delivery') { const sq = pr && pr.hasShop ? shopQ(pr) : ''; return `<i class="fa-solid fa-person-walking"></i> Retrait ${pr && pr.hasShop ? `à la boutique : ${esc(pr.shopAddress)}${sq ? ` · <a target="_blank" rel="noopener" href="${gmapDir(sq)}">Itinéraire Google Maps</a>` : ''}` : 'chez le producteur'}${o.wantedDate ? ` · le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}`; }
-  return o.delivery === 'delivery' ? `<i class="fa-solid ${dm ? dm.icon : 'fa-truck'}"></i> Livraison${dm ? ' par ' + dm.name.toLowerCase() : ' (moyen choisi par le vendeur)'} : ${esc(o.address || '')}${q ? ` · <a target="_blank" rel="noopener" href="${gmapLink(q)}">${o.geoLat ? 'Position GPS sur Google Maps' : 'Voir sur Google Maps'}</a>` : ''}${o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : ''}` : '<i class="fa-solid fa-person-walking"></i> Retrait chez le producteur';
+function deliveryLine(o, persp) {
+  const when = o.wantedDate ? ` · souhaitée le ${fmtDate(new Date(o.wantedDate + 'T12:00').getTime())}` : '';
+  if (persp === 'producer') return `<i class="fa-solid fa-truck-fast"></i> GreenFlow vient récupérer les produits chez vous, puis les livre au client${when}`;
+  return `<i class="fa-solid fa-truck-fast"></i> Livraison GreenFlow${o.address ? ' : ' + esc(o.address) : ''}${when}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}`;
 }
-/* Paiement direct au producteur : MoMo / OM / espèces, avec référence de transaction. */
-function paymentBlock(o, user, persp) {
-  if (!o.payment) o.payment = { method: 'cash', status: o.status === 'completed' ? 'confirmed' : 'unpaid' };
-  const pm = payOf(o.payment && o.payment.method) || PAY_METHODS[2]; const st = (o.payment && o.payment.status) || 'unpaid';
-  const pr = Store.user(o.producerId); const num = pr ? (o.payment.method === 'momo' ? pr.momo : o.payment.method === 'om' ? pr.om : '') || pr.whatsapp : '';
-  const badge = st === 'confirmed' ? '<span class="badge green"><i class="fa-solid fa-circle-check"></i>Paiement reçu</span>' : st === 'declared' ? '<span class="badge amber"><i class="fa-regular fa-clock"></i>Paiement déclaré</span>' : '<span class="badge">Non payé</span>';
-  let body = '';
-  if (o.status === 'cancelled') return `<div class="pay-box"><span class="pay-logo" style="background:${pm.color};color:${pm.id === 'cash' ? '#fff' : '#111'}">${pm.short}</span><span class="small">${pm.name}</span> ${badge}</div>`;
-  if (persp === 'buyer' && st === 'unpaid' && pm.id !== 'cash') {
-    body = `<p class="small mb-1">Envoyez <b>${fcfa(o.total)}</b> par ${pm.name} ${num ? `au ${phoneHtml(num)}` : '(le producteur vous communiquera son numéro)'} ${pm.ussd ? `— composez <b>${pm.ussd}</b> sur votre téléphone` : ''}, puis indiquez la référence de la transaction :</p>
-      <form class="row" data-form="pay-ref" data-id="${o.id}" novalidate style="flex-wrap:nowrap"><label class="sr-only" for="ref-${o.id}">Référence</label><input id="ref-${o.id}" name="ref" class="input" maxlength="40" placeholder="ex. MP2412.1234.A56789" style="min-height:38px"><button class="btn btn-primary btn-sm" type="submit">J'ai payé</button></form>`;
-  } else if (persp === 'buyer' && st === 'unpaid') body = `<p class="small mb-0">Vous payez ${fcfa(o.total)} en espèces à la remise.</p>`;
-  else if (st === 'declared') body = `<p class="small mb-1">Référence déclarée : <b>${esc(o.payment.ref)}</b> · ${timeAgo(o.payment.declaredAt)}</p>${persp === 'producer' || user.role === 'admin' ? `<p class="xs muted mb-1">Vérifiez la réception sur votre téléphone (SMS ${pm.short}) avant de confirmer.</p>` : ''}`;
-  const canConfirm = (persp === 'producer' || user.role === 'admin') && st !== 'confirmed';
-  return `<div class="pay-box"><div class="row between"><span class="row" style="gap:8px"><span class="pay-logo" style="background:${pm.color};color:${pm.id === 'cash' ? '#fff' : '#111'}">${pm.short}</span><span class="small"><b>${pm.name}</b></span></span>${badge}</div>${body}
-    ${canConfirm ? `<button class="btn btn-outline btn-sm mt-1" data-action="pay-confirm" data-id="${o.id}"><i class="fa-solid fa-check-double"></i>Confirmer le paiement reçu</button>` : ''}</div>`;
+/* Argent de la commande, vu par le client, le vendeur ou GreenFlow. */
+function moneyBlock(o, persp) {
+  const paid = o.payment && o.payment.status === 'confirmed', payout = o.payout && o.payout.status === 'paid';
+  const line = (l, v, strong) => `<div class="row between small ${strong ? 'mt-1' : ''}" ${strong ? 'style="font-weight:800;font-size:15px"' : ''}><span>${l}</span><span>${v}</span></div>`;
+  if (o.status === 'cancelled') return `<div class="pay-box"><span class="small">Commande annulée : rien à payer.</span></div>`;
+  if (persp === 'buyer') return `<div class="pay-box"><div class="row between"><span class="small"><b><i class="fa-solid fa-coins"></i> Paiement à la livraison</b></span>${paid ? '<span class="badge green"><i class="fa-solid fa-circle-check"></i>Payé</span>' : '<span class="badge amber">À payer au livreur</span>'}</div>
+    ${line('Produits', fcfa(o.total))}${line('Livraison', orderFee(o) ? fcfa(orderFee(o)) : (o.group ? 'Comprise' : 'Offerte'))}${line(paid ? 'Payé' : 'À payer', fcfa(orderToPay(o)), true)}</div>`;
+  const payBadge = payout ? `<span class="badge green"><i class="fa-solid fa-circle-check"></i>Payé${o.payout.at ? ' le ' + fmtDate(o.payout.at) : ''}</span>` : o.status === 'delivered' ? '<span class="badge amber">À payer au vendeur</span>' : '<span class="badge">Après la livraison</span>';
+  if (persp === 'producer') return `<div class="pay-box"><div class="row between"><span class="small"><b><i class="fa-solid fa-coins"></i> Votre paiement par GreenFlow</b></span>${payBadge.replace('À payer au vendeur', 'À recevoir')}</div>
+    ${line('Vente', fcfa(o.total))}${line(`Commission GreenFlow (${orderPct(o)} %)`, '− ' + fcfa(orderCommission(o)))}${line('Vous recevez', fcfa(sellerNet(o)), true)}</div>`;
+  return `<div class="pay-box"><div class="row between"><span class="small"><b>Argent</b></span>${paid ? '<span class="badge green">Encaissé</span>' : '<span class="badge amber">À encaisser</span>'} ${payBadge}</div>
+    ${line('Le client paie (produits + livraison)', fcfa(orderToPay(o)))}${line('Le vendeur reçoit', fcfa(sellerNet(o)))}${line(`Votre gain (commission ${orderPct(o)} % + livraison)`, fcfa(orderCommission(o) + orderFee(o)), true)}</div>`;
+}
+/* Adresses et téléphones : seulement pour GreenFlow. */
+function adminContactBlock(o) {
+  const pr = Store.user(o.producerId);
+  return `<div class="pay-box mt-1"><div class="small"><b><i class="fa-solid fa-store"></i> Récupérer chez ${esc(o.producerName)} :</b> ${esc((pr && pr.pickupAddress) || 'adresse non renseignée')} ${pr && pr.whatsapp ? phoneHtml(pr.whatsapp) : ''}</div>
+    <div class="small mt-1"><b><i class="fa-solid fa-house"></i> Livrer à ${esc(o.buyerName)} :</b> ${esc(o.address || '—')} ${o.phone ? phoneHtml(o.phone) : ''}</div></div>`;
 }
 function orderCard(o, user, persp) {
-  const other = persp === 'producer' ? Store.user(o.buyerId) : Store.user(o.producerId);
-  const otherName = persp === 'producer' ? o.buyerName : o.producerName;
-  const tel = persp === 'producer' ? o.phone : (other && other.whatsapp);
+  const who = persp === 'buyer' ? `Vendeur : <b style="color:var(--text)">${esc(o.producerName)}</b>` : persp === 'producer' ? 'Client GreenFlow' : `${esc(o.buyerName)} · vendeur : <b style="color:var(--text)">${esc(o.producerName)}</b>`;
   return `<div class="order-card">
-    <div class="row between"><div><b>Commande n°${shortId(o.id)}</b> ${statusBadge(o.status)} ${o.example ? '<span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">${fmtDate(o.createdAt, true)} · ${persp === 'producer' ? 'Acheteur' : 'Producteur'} : <b style="color:var(--text)">${esc(otherName)}</b></span></div><b style="font-size:18px;color:var(--secondary)">${fcfa(o.total)}</b></div>
+    <div class="row between"><div><b>Commande n°${shortId(o.id)}</b> ${statusBadge(o.status)} ${o.example ? '<span class="badge demo">Exemple</span>' : ''}<br><span class="small muted">${fmtDate(o.createdAt, true)} · ${who}</span></div><b style="font-size:18px;color:var(--secondary)">${fcfa(persp === 'producer' ? o.total : orderToPay(o))}</b></div>
     <div class="small mt-1">${o.items.map(i => `${esc(i.qty)} ${esc(i.unit)} × ${esc(i.name)} <span class="muted">(${fcfa(i.price)})</span>`).join(' · ')}</div>
-    <div class="xs muted mt-1">${deliveryLine(o)}${o.note ? ` · <i class="fa-regular fa-comment"></i> « ${esc(o.note)} »` : ''}</div>
-    ${persp === 'producer' && o.delivery === 'delivery' && !['completed', 'cancelled'].includes(o.status) ? `<div class="row mt-1" style="gap:8px;align-items:center"><label class="small" for="tr-${o.id}"><b>Moyen de livraison :</b></label><select id="tr-${o.id}" class="input-sm" data-change="order-transport" data-id="${o.id}"><option value="">Choisir</option>${(sellerModes(user).length ? sellerModes(user) : DELIVERY_MODES.filter(m => m.id !== 'libre')).map(m => `<option value="${m.id}" ${o.transport === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>` : ''}
+    <div class="xs muted mt-1">${deliveryLine(o, persp)}</div>
     ${tracker(o)}
-    ${paymentBlock(o, user, persp)}
-    <div class="row mt-2">${orderActions(o, user)}<button class="btn btn-ghost btn-sm" data-action="order-details" data-id="${o.id}"><i class="fa-solid fa-list"></i>Détails</button>${tel ? phoneHtml(tel) : ''}</div>
+    ${moneyBlock(o, persp)}
+    ${persp === 'admin' ? adminContactBlock(o) : ''}
+    <div class="row mt-2">${orderActions(o, user)}<button class="btn btn-ghost btn-sm" data-action="order-details" data-id="${o.id}"><i class="fa-solid fa-list"></i>Détails</button></div>
   </div>`;
 }
 function openOrderModal(id) {
   const o = Store.order(id); const user = Auth.current();
   if (!o || !user || !(user.id === o.buyerId || user.id === o.producerId || user.role === 'admin')) return toast('Commande introuvable.', 'error');
+  const persp = orderPersp(o, user);
   openModal(`${modalHead(`Commande n°${shortId(o.id)}`)}<div class="modal-body">
     <div class="row between mb-2">${statusBadge(o.status)}<span class="small muted">${fmtDate(o.createdAt, true)}</span></div>${tracker(o)}
     <div class="table-wrap mt-2"><table class="table" style="min-width:0"><thead><tr><th>Produit</th><th>Qté</th><th>Prix</th><th style="text-align:right">Sous-total</th></tr></thead><tbody>
       ${o.items.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.qty)} ${esc(i.unit)}</td><td>${fcfa(i.price)}</td><td style="text-align:right">${fcfa(i.price * i.qty)}</td></tr>`).join('')}
-      <tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${fcfa(o.total)}</b></td></tr></tbody></table></div>
-    <dl class="spec"><dt>Acheteur</dt><dd>${esc(o.buyerName)}</dd><dt>Producteur</dt><dd>${esc(o.producerName)}</dd><dt>Téléphone</dt><dd>${phoneHtml(o.phone) || '—'}</dd><dt>Remise</dt><dd>${deliveryLine(o)}</dd><dt>Paiement</dt><dd>${esc((payOf(o.payment && o.payment.method) || PAY_METHODS[2]).name)}${o.payment && o.payment.ref ? ' · réf. ' + esc(o.payment.ref) : ''}</dd>${o.note ? `<dt>Note</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+      <tr><td colspan="3"><b>Total produits</b></td><td style="text-align:right"><b>${fcfa(o.total)}</b></td></tr></tbody></table></div>
+    ${moneyBlock(o, persp)}
+    ${persp === 'admin' ? adminContactBlock(o) : ''}
+    <dl class="spec mt-2">${persp === 'producer' ? '' : `<dt>Vendeur</dt><dd>${esc(o.producerName)}</dd>`}${persp === 'admin' ? `<dt>Client</dt><dd>${esc(o.buyerName)}</dd>` : ''}<dt>${persp === 'producer' ? 'Récupération' : 'Livraison'}</dt><dd>${deliveryLine(o, persp)}</dd>${persp === 'buyer' && o.phone ? `<dt>Votre téléphone</dt><dd>${esc(fmtPhone(o.phone))}</dd>` : ''}</dl>
+    ${persp === 'admin' ? '' : `<p class="xs muted">Une question sur cette commande ? <a href="${contactMailto()}">Écrivez à GreenFlow</a>.</p>`}
     <h3 style="font-size:15px">Historique</h3><ul class="timeline">${o.history.map(h => `<li><b>${STATUS_META[h.status] ? STATUS_META[h.status].label : esc(h.status)}</b> <span class="muted">· par ${esc(h.by)} · ${fmtDate(h.at, true)}</span></li>`).join('')}</ul>
   </div><div class="modal-foot">${orderActions(o, user)}<button class="btn btn-ghost" data-action="close-modal">Fermer</button></div>`, { label: 'Détails de la commande' });
 }
@@ -2772,14 +2792,14 @@ function producerDashboard(r, user) {
   const pendingN = myOrders.filter(o => o.status === 'pending').length;
   const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'products', label: 'Mes produits', icon: 'fa-seedling' }, { id: 'product-form', label: 'Ajouter un produit', icon: 'fa-plus' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: pendingN }, { id: 'sales', label: 'Historique des ventes', icon: 'fa-chart-line' }, { id: 'analytics', label: 'Statistiques', icon: 'fa-chart-pie' }, { id: 'profile', label: 'Profil', icon: 'fa-user-pen' }];
   const tab = tabs.some(t => t.id === r.param) ? r.param : 'overview';
-  const completed = myOrders.filter(o => o.status === 'completed'); const revenue = completed.reduce((s, o) => s + o.total, 0);
+  const completed = myOrders.filter(o => o.status === 'delivered'); const revenue = completed.reduce((s, o) => s + sellerNet(o), 0);
   let c = '';
   if (tab === 'overview') {
     const active = mine.filter(p => p.status === 'active'); const lowStock = active.filter(p => p.quantity <= 5);
     c = dashTitle(`Bonjour ${esc(user.name.split(' ')[0])}`, 'Voici l\'activité de votre exploitation sur GreenFlow.', '<a href="#/dashboard/product-form" class="btn btn-primary"><i class="fa-solid fa-plus"></i>Ajouter un produit</a>') +
-      `<div class="kpis">${kpi('fa-seedling', active.length, 'Produits actifs')}${kpi('fa-eye', num(mine.reduce((s, p) => s + p.views, 0)), 'Vues des produits', 'blue')}${kpi('fa-clock', pendingN, 'Commandes en attente', 'amber')}${kpi('fa-coins', fcfa(revenue), 'Ventes terminées', 'purple')}</div>
+      `<div class="kpis">${kpi('fa-seedling', active.length, 'Produits actifs')}${kpi('fa-eye', num(mine.reduce((s, p) => s + p.views, 0)), 'Vues des produits', 'blue')}${kpi('fa-clock', pendingN, 'Commandes en attente', 'amber')}${kpi('fa-coins', fcfa(revenue), 'Revenus nets (livrées)', 'purple')}</div>
       ${!mine.length ? `<div class="upsell mb-3"><span class="ai-logo" style="width:56px;height:56px;font-size:24px"><i class="fa-solid fa-camera"></i></span><div style="flex:1;min-width:220px"><h3>Publiez votre premier produit</h3><p class="mb-0">Prenez une photo de votre récolte, indiquez le prix et la quantité : vos clients vous trouvent tout de suite.</p></div><a href="#/dashboard/product-form" class="btn btn-white">Commencer</a></div>` : ''}
-      ${user.hasShop === undefined || user.delivers === undefined ? `<div class="notice mb-2"><i class="fa-solid fa-store"></i><p><b>Avez-vous une boutique physique ? Faites-vous la livraison ?</b> Répondez dans votre profil pour que les acheteurs sachent où vous trouver. <a href="#/dashboard/profile">Répondre</a></p></div>` : ''}
+      ${!user.pickupAddress ? `<div class="notice mb-2"><i class="fa-solid fa-location-dot"></i><p><b>Où GreenFlow doit-il récupérer vos produits ?</b> Indiquez votre adresse de récupération dans votre profil (visible seulement par GreenFlow). <a href="#/dashboard/profile">Compléter</a></p></div>` : ''}
       ${pendingN ? `<div class="notice mb-2"><i class="fa-solid fa-bell"></i><p><b>${pendingN}</b> commande(s) attendent votre réponse. <a href="#/dashboard/orders">Voir les commandes →</a></p></div>` : ''}
       ${lowStock.length ? `<div class="notice info mb-2"><i class="fa-solid fa-boxes-stacked"></i><p>Stock faible : ${lowStock.map(p => `<b>${esc(p.name)}</b> (${p.quantity} ${esc(p.unit)})`).join(', ')}. <a href="#/dashboard/products">Mettre à jour →</a></p></div>` : ''}
       <div class="grid-2"><div class="card card-pad"><div class="card-title">Commandes reçues — 14 derniers jours</div>${lineChart(dailySeries(myOrders, 14, () => 1), 'Commandes par jour')}</div>
@@ -2791,7 +2811,7 @@ function producerDashboard(r, user) {
     c = dashTitle('Mes produits', `${plural(mine.length, 'produit', 'produits')} · ${activeN} actif(s)`, '<a href="#/dashboard/product-form" class="btn btn-primary"><i class="fa-solid fa-plus"></i>Ajouter</a>') +
       (mine.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Fraîcheur</th><th>Prix</th><th>Stock</th><th>Vues</th><th>Visibilité</th><th>Actions</th></tr></thead><tbody>
       ${mine.sort((a, b) => b.createdAt - a.createdAt).map(p => `<tr>
-        <td><div class="t-prod"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span><b>${esc(p.name)}</b><br><span class="xs muted">${esc(p.location)} · ${plural(productImages(p).length, 'photo', 'photos')}</span></span></div></td>
+        <td><div class="t-prod"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span><b>${esc(p.name)}</b><br><span class="xs muted">${plural(productImages(p).length, 'photo', 'photos')}</span></span></div></td>
         <td>${freshBadge(p) || '<span class="xs muted">—</span>'}${p.quality ? `<br><span class="xs muted">IA : ${p.quality.score}/100</span>` : ''}</td><td>${fcfa(p.price)}<span class="xs muted"> / ${esc(p.unit)}</span></td>
         <td><div class="row" style="flex-wrap:nowrap;gap:6px"><label class="sr-only" for="stk-${p.id}">Stock de ${esc(p.name)}</label><input id="stk-${p.id}" class="input" type="number" min="0" max="1000000" value="${p.quantity}" style="width:96px;min-height:36px;padding:6px 10px"><button class="btn btn-outline btn-xs" data-action="save-stock" data-id="${p.id}" title="Enregistrer le stock" aria-label="Enregistrer le stock"><i class="fa-solid fa-floppy-disk"></i></button></div></td>
         <td>${num(p.views)}</td>
@@ -2802,16 +2822,18 @@ function producerDashboard(r, user) {
   if (tab === 'product-form') c = productForm(user, r.query.get('id'));
   if (tab === 'orders') {
     const f = UI.producerOrderStatus; const list = f === 'all' ? myOrders : myOrders.filter(o => o.status === f);
-    c = dashTitle('Commandes reçues', 'Acceptez ou refusez les nouvelles commandes, puis mettez à jour leur statut.') +
+    c = dashTitle('Commandes reçues', 'Confirmez quand les produits sont prêts : GreenFlow vient les récupérer et les livre au client. Vous êtes payé après la livraison.') +
       `<div class="chips mb-2">${['all', ...Object.keys(STATUS_META)].map(s => `<button class="chip ${f === s ? 'active' : ''}" data-action="filter-producer-orders" data-status="${s}">${s === 'all' ? 'Toutes' : STATUS_META[s].label} (${s === 'all' ? myOrders.length : myOrders.filter(o => o.status === s).length})</button>`).join('')}</div>
       ${list.length ? list.map(o => orderCard(o, user, 'producer')).join('') : emptyState('fa-receipt', 'Aucune commande', 'Aucune commande avec ce statut.')}`;
   }
   if (tab === 'sales') {
     const byProduct = {}; completed.forEach(o => o.items.forEach(i => { byProduct[i.name] = (byProduct[i.name] || 0) + i.price * i.qty; }));
-    c = dashTitle('Historique des ventes', 'Commandes terminées et chiffre d\'affaires.') +
-      `<div class="kpis">${kpi('fa-coins', fcfa(revenue), "Chiffre d'affaires")}${kpi('fa-circle-check', completed.length, 'Commandes terminées', 'blue')}${kpi('fa-scale-balanced', fcfa(completed.length ? revenue / completed.length : 0), 'Panier moyen', 'purple')}${kpi('fa-ban', myOrders.filter(o => o.status === 'cancelled').length, 'Annulées', 'amber')}</div>
-      <div class="grid-2"><div class="table-wrap">${completed.length ? `<table class="table"><thead><tr><th>Commande</th><th>Date</th><th>Acheteur</th><th>Articles</th><th style="text-align:right">Total</th></tr></thead><tbody>${completed.map(o => `<tr><td><button class="btn btn-ghost btn-xs" data-action="order-details" data-id="${o.id}">n°${shortId(o.id)}</button></td><td>${fmtDate(o.updatedAt)}</td><td>${esc(o.buyerName)}</td><td class="small">${o.items.map(i => `${i.qty} ${esc(i.unit)} ${esc(i.name)}`).join(', ')}</td><td style="text-align:right"><b>${fcfa(o.total)}</b></td></tr>`).join('')}</tbody></table>` : emptyState('fa-chart-line', 'Aucune vente', 'Les commandes terminées apparaîtront ici.')}</div>
-      <div class="card card-pad"><div class="card-title">Revenus par produit</div>${barList(Object.entries(byProduct).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })))}<p class="xs muted mt-2 mb-0">Montants en FCFA.</p></div></div>`;
+    const gross = completed.reduce((s, o) => s + o.total, 0), fees = completed.reduce((s, o) => s + orderCommission(o), 0);
+    const paidOut = completed.filter(o => o.payout && o.payout.status === 'paid').reduce((s, o) => s + sellerNet(o), 0);
+    c = dashTitle('Historique des ventes', 'Commandes livrées et paiements de GreenFlow.') +
+      `<div class="kpis">${kpi('fa-cart-shopping', fcfa(gross), 'Ventes livrées')}${kpi('fa-store', fcfa(fees), 'Commission GreenFlow', 'amber')}${kpi('fa-coins', fcfa(revenue), 'Vous recevez (net)', 'purple')}${kpi('fa-clock', fcfa(revenue - paidOut), 'Encore à recevoir', 'blue')}</div>
+      <div class="grid-2"><div class="table-wrap">${completed.length ? `<table class="table"><thead><tr><th>Commande</th><th>Date</th><th>Articles</th><th style="text-align:right">Vente</th><th style="text-align:right">Vous recevez</th><th>Paiement</th></tr></thead><tbody>${completed.map(o => `<tr><td><button class="btn btn-ghost btn-xs" data-action="order-details" data-id="${o.id}">n°${shortId(o.id)}</button></td><td>${fmtDate(o.updatedAt)}</td><td class="small">${o.items.map(i => `${i.qty} ${esc(i.unit)} ${esc(i.name)}`).join(', ')}</td><td style="text-align:right">${fcfa(o.total)}</td><td style="text-align:right"><b>${fcfa(sellerNet(o))}</b></td><td>${o.payout && o.payout.status === 'paid' ? '<span class="badge green">Payé</span>' : '<span class="badge amber">À recevoir</span>'}</td></tr>`).join('')}</tbody></table>` : emptyState('fa-chart-line', 'Aucune vente', 'Les commandes livrées apparaîtront ici.')}</div>
+      <div class="card card-pad"><div class="card-title">Ventes par produit</div>${barList(Object.entries(byProduct).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })))}<p class="xs muted mt-2 mb-0">Montants en FCFA, avant commission.</p></div></div>`;
   }
   if (tab === 'analytics') {
     if (false) c = dashTitle('Statistiques avancées', 'Comprenez quels produits attirent les acheteurs.') + '<div class="upsell"><span class="ai-logo" style="width:56px;height:56px;font-size:24px"><i class="fa-solid fa-bolt"></i></span><div style="flex:1;min-width:220px"><h3>Débloquez les statistiques avancées avec Spark</h3><p class="mb-0">Taux de conversion, vues par catégorie, tendance des revenus sur 6 mois et mise en avant sur la marketplace — 3 000 FCFA / mois.</p></div><a href="#/pricing" class="btn btn-white">Voir les formules</a></div>';
@@ -2820,7 +2842,7 @@ function producerDashboard(r, user) {
       const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - i); const e = new Date(d); e.setMonth(e.getMonth() + 1); months.push({ label: d.toLocaleDateString('fr-FR', { month: 'short' }), value: completed.filter(o => o.updatedAt >= d.getTime() && o.updatedAt < e.getTime()).reduce((s, o) => s + o.total, 0) }); }
       const byCat = {}; mine.forEach(p => { const n = catOf(p.category).name; byCat[n] = (byCat[n] || 0) + p.views; });
       c = dashTitle('Statistiques', 'Calculées à partir de vos annonces et commandes.') +
-        `<div class="grid-2"><div class="card card-pad"><div class="card-title">Revenus terminés — 6 derniers mois (FCFA)</div>${lineChart(months, 'Revenus par mois')}</div><div class="card card-pad"><div class="card-title">Vues par catégorie</div>${barList(Object.entries(byCat).map(([label, value]) => ({ label, value })))}</div></div>
+        `<div class="grid-2"><div class="card card-pad"><div class="card-title">Ventes livrées — 6 derniers mois (FCFA)</div>${lineChart(months, 'Revenus par mois')}</div><div class="card card-pad"><div class="card-title">Vues par catégorie</div>${barList(Object.entries(byCat).map(([label, value]) => ({ label, value })))}</div></div>
         <div class="card card-pad mt-3"><div class="card-title">Conversion par produit</div><div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Vues</th><th>Commandes</th><th>Conversion</th><th>Vendus</th></tr></thead><tbody>${mine.map(p => { const n = byP[p.id] || 0; return `<tr><td>${esc(p.name)}</td><td>${num(p.views)}</td><td>${n}</td><td>${p.views ? (n / p.views * 100).toFixed(1).replace('.', ',') : '0,0'} %</td><td>${num(p.sold)} ${esc(p.unit)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
     }
   }
@@ -2840,7 +2862,7 @@ function productForm(user, editId) {
   const formKey = p ? p.id : 'new';
   if (UI.formKey !== formKey) { UI.formKey = formKey; UI.formImages = p ? productImages(p).slice() : []; UI.formQuality = p && p.quality ? { ...p.quality } : null; UI.formVideoFrames = null; }
   const today = new Date().toISOString().slice(0, 10);
-  const v = p || { name: '', category: '', description: '', price: '', quantity: '', unit: 'kg', location: user.location || '', storage: 'ambiant', harvestedAt: Date.now() };
+  const v = p || { name: '', category: '', description: '', price: '', quantity: '', unit: 'kg', storage: 'ambiant', harvestedAt: Date.now() };
   return dashTitle(p ? 'Modifier le produit' : 'Ajouter un produit', p ? esc(p.name) : 'Une description claire et de bonnes photos donnent confiance aux acheteurs.', '<a href="#/dashboard/products" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i>Retour</a>') + `
   <form class="grid-2" data-form="product" data-id="${p ? p.id : ''}" novalidate>
     <div class="card card-pad"><div class="form-grid">
@@ -2851,8 +2873,7 @@ function productForm(user, editId) {
       <div class="field"><label for="pf-qty">Quantité disponible <span class="req">*</span></label><input id="pf-qty" name="quantity" type="number" inputmode="numeric" min="0" step="1" value="${esc(v.quantity)}" placeholder="ex. 40"></div>
       <div class="field"><label for="pf-harv">Date de récolte / production <span class="req">*</span></label><input id="pf-harv" name="harvestedAt" type="date" max="${today}" value="${new Date(v.harvestedAt || v.createdAt || Date.now()).toISOString().slice(0, 10)}"></div>
       <div class="field"><label for="pf-store">Comment est-il conservé ? <span class="req">*</span></label><select id="pf-store" name="storage">${STORAGE.map(o => `<option value="${o.id}" ${v.storage === o.id ? 'selected' : ''}>${o.name}</option>`).join('')}</select></div>
-      <div class="field full"><label for="pf-loc">Localisation <span class="req">*</span></label><input id="pf-loc" name="location" list="city-list" maxlength="60" value="${esc(v.location)}" placeholder="ex. Douala – PK14"><datalist id="city-list">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
-      <div class="field full"><label for="pf-desc">Description <span class="req">*</span></label><textarea id="pf-desc" name="description" maxlength="800" placeholder="Variété, fraîcheur, conditionnement, livraison (10 caractères min.)">${esc(v.description)}</textarea></div>
+      <div class="field full"><label for="pf-desc">Description <span class="req">*</span></label><textarea id="pf-desc" name="description" maxlength="800" placeholder="Variété, fraîcheur, conditionnement (10 caractères min.)">${esc(v.description)}</textarea></div>
     </div></div>
     <div class="card card-pad">
       <div class="label mb-1">Photos du produit</div>
@@ -2890,11 +2911,10 @@ function profileView(user) {
       <div class="field"><label for="pp-name">Nom complet <span class="req">*</span></label><input id="pp-name" name="name" maxlength="60" value="${esc(user.name)}"></div>
       ${isProd ? `<div class="field"><label for="pp-farm">Nom de la ferme <span class="req">*</span></label><input id="pp-farm" name="farmName" maxlength="60" value="${esc(user.farmName || '')}"></div>` : ''}
       <div class="field"><label for="pp-email">Email <span class="req">*</span></label><input id="pp-email" name="email" type="email" autocapitalize="none" spellcheck="false" value="${esc(user.email)}" ${FBAuth.on() && user.fbUid ? 'readonly title="Email vérifié : il sert à vous connecter."' : ''}></div>
-      <div class="field"><label for="pp-wa">Téléphone ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"></div>
-      <div class="field"><label for="pp-loc">Localisation <span class="req">*</span></label><input id="pp-loc" name="location" list="city-list2" maxlength="60" value="${esc(user.location || '')}"><datalist id="city-list2">${CITIES.map(c => `<option value="${c}">`).join('')}</datalist></div>
-      ${isProd ? `<div class="field"><label for="pp-momo">Numéro MTN MoMo (pour être payé)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
-      <div class="field"><label for="pp-om">Numéro Orange Money</label><input id="pp-om" name="om" type="tel" value="${esc(user.om ? fmtPhone(user.om) : '')}" placeholder="69X XXX XXX"></div>` : ''}
-      ${isProd ? `<div class="full"><div class="card-title mt-1">Boutique et livraison</div></div>${shopFieldsHtml(user, 'pp')}` : ''}
+      <div class="field"><label for="pp-wa">Téléphone ${isProd ? '<span class="req">*</span>' : ''}</label><input id="pp-wa" name="whatsapp" type="tel" value="${esc(user.whatsapp && !isExamplePhone(user.whatsapp) ? fmtPhone(user.whatsapp) : '')}" placeholder="6XX XXX XXX"><p class="help">Visible seulement par l'équipe GreenFlow.</p></div>
+      ${isProd ? `<div class="field"><label for="pp-momo">MTN MoMo (pour être payé par GreenFlow)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
+      <div class="field"><label for="pp-om">Orange Money (pour être payé par GreenFlow)</label><input id="pp-om" name="om" type="tel" value="${esc(user.om ? fmtPhone(user.om) : '')}" placeholder="69X XXX XXX"></div>` : ''}
+      ${isProd ? `<div class="full"><div class="card-title mt-1">Récupération des produits</div></div>${pickupFieldsHtml(user, 'pp')}` : ''}
       ${isProd ? `<div class="field full"><label for="pp-bio">Présentation de la ferme</label><textarea id="pp-bio" name="bio" maxlength="600">${esc(user.bio || '')}</textarea></div>` : ''}
     </div><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i>Enregistrer</button></form>
   </div><div>
@@ -2904,7 +2924,7 @@ function profileView(user) {
     ${user.role === 'buyer' ? `<div class="card card-pad mt-2"><div class="card-title"><span><i class="fa-solid fa-tractor" style="color:var(--primary)"></i> Devenir producteur</span></div>
       <p class="small muted">Transformez ce compte en compte producteur pour publier et vendre vos produits. Vos commandes et favoris sont conservés.</p>
       <form data-form="become-producer" novalidate><div class="field"><label for="bp-farm">Nom de la ferme <span class="req">*</span></label><input id="bp-farm" name="farmName" maxlength="60"></div>
-      <div class="field"><label for="bp-wa">Téléphone <span class="req">*</span></label><input id="bp-wa" name="whatsapp" type="tel" placeholder="6XX XXX XXX"></div>
+      <div class="field"><label for="bp-wa">Téléphone <span class="req">*</span></label><input id="bp-wa" name="whatsapp" type="tel" placeholder="6XX XXX XXX"></div>${pickupFieldsHtml(null, 'bp')}
       <button class="btn btn-primary btn-block" type="submit">Passer en compte producteur</button></form></div>` : ''}
   </div></div>`;
 }
@@ -2922,15 +2942,15 @@ function subscriptionView(user) {
 
 /* ---------- ACHETEUR ---------- */
 function buyerDashboard(r, user) {
-  const orders = Orders.forBuyer(user.id); const activeOrders = orders.filter(o => !['completed', 'cancelled'].includes(o.status));
+  const orders = Orders.forBuyer(user.id); const activeOrders = orders.filter(o => !['delivered', 'cancelled'].includes(o.status));
   const favs = Favs.list().map(id => Store.product(id)).filter(Boolean);
   const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'orders', label: 'Mes commandes', icon: 'fa-receipt', count: activeOrders.length }, { id: 'favorites', label: 'Favoris', icon: 'fa-heart' }, { id: 'profile', label: 'Profil', icon: 'fa-user-pen' }];
   const tab = tabs.some(t => t.id === r.param) ? r.param : 'overview'; let c = '';
   if (tab === 'overview') {
-    const spent = orders.filter(o => o.status === 'completed').reduce((s, o) => s + o.total, 0);
+    const spent = orders.filter(o => o.status === 'delivered').reduce((s, o) => s + orderToPay(o), 0);
     const recos = sortedForHome().filter(p => !favs.includes(p)).slice(0, 4);
     c = dashTitle(`Bienvenue ${esc(user.name.split(' ')[0])}`, 'Suivez vos commandes et découvrez des produits frais.', '<a href="#/market" class="btn btn-primary"><i class="fa-solid fa-store"></i>Marketplace</a>') +
-      `<div class="kpis">${kpi('fa-receipt', orders.length, 'Commandes')}${kpi('fa-truck-fast', activeOrders.length, 'En cours', 'amber')}${kpi('fa-heart', favs.length, 'Favoris', 'blue')}${kpi('fa-coins', fcfa(spent), 'Achats terminés', 'purple')}</div>
+      `<div class="kpis">${kpi('fa-receipt', orders.length, 'Commandes')}${kpi('fa-truck-fast', activeOrders.length, 'En cours', 'amber')}${kpi('fa-heart', favs.length, 'Favoris', 'blue')}${kpi('fa-coins', fcfa(spent), 'Achats livrés', 'purple')}</div>
       <div class="card card-pad"><div class="card-title">Commandes en cours <a href="#/dashboard/orders" class="btn btn-ghost btn-sm">Toutes</a></div>${activeOrders.length ? activeOrders.slice(0, 3).map(o => orderCard(o, user, 'buyer')).join('') : emptyState('fa-truck-fast', 'Aucune commande en cours', 'Vos commandes seront suivies ici.', '<a href="#/market" class="btn btn-primary">Commencer mes achats</a>')}</div>
       ${recos.length ? `<div class="card card-pad mt-3"><div class="card-title">Recommandés pour vous</div><div class="grid-products">${recos.map(productCard).join('')}</div></div>` : ''}`;
   }
@@ -2938,7 +2958,7 @@ function buyerDashboard(r, user) {
   if (tab === 'favorites') {
     const followed = (user.following || []).map(id => Store.user(id)).filter(u => u && u.status === 'active');
     c = dashTitle('Favoris', 'Vos produits enregistrés et les producteurs que vous suivez.') + (favs.length ? `<div class="grid-products">${favs.map(productCard).join('')}</div>` : emptyState('fa-heart', 'Aucun favori', 'Touchez le cœur sur un produit pour l\'enregistrer.', '<a href="#/market" class="btn btn-primary">Voir les produits</a>')) +
-      '<h2 class="mt-4" style="font-size:20px">Mes abonnements (fermiers)</h2>' + (followed.length ? `<div class="producer-cards">${followed.map(u => `<div class="producer-row">${avatarHtml(u, 'md')}<span style="flex:1;min-width:0"><b>${esc(u.farmName)}</b><br><span class="small muted">${esc(u.location)}</span></span><a class="btn btn-outline btn-sm" href="#/producer/${u.id}">Voir</a>${followBtn(u, 'btn-sm')}</div>`).join('')}</div>` : '<p class="muted">Vous n\'êtes abonné à aucun fermier. Abonnez-vous pour être prévenu de leurs nouveaux produits. <a href="#/producers">Découvrir les producteurs</a></p>');
+      '<h2 class="mt-4" style="font-size:20px">Mes abonnements (fermiers)</h2>' + (followed.length ? `<div class="producer-cards">${followed.map(u => `<div class="producer-row">${avatarHtml(u, 'md')}<span style="flex:1;min-width:0"><b>${esc(u.farmName)}</b><br><span class="small muted">Membre depuis ${fmtDate(u.createdAt)}</span></span><a class="btn btn-outline btn-sm" href="#/producer/${u.id}">Voir</a>${followBtn(u, 'btn-sm')}</div>`).join('')}</div>` : '<p class="muted">Vous n\'êtes abonné à aucun fermier. Abonnez-vous pour être prévenu de leurs nouveaux produits. <a href="#/producers">Découvrir les producteurs</a></p>');
   }
   if (tab === 'profile') c = profileView(user);
   if (tab === 'subscription') c = subscriptionView(user);
@@ -2946,6 +2966,35 @@ function buyerDashboard(r, user) {
 }
 
 /* ---------- ADMINISTRATION ---------- */
+function commerceFormHtml() {
+  const c = commerce();
+  return `<form class="card card-pad mb-2" data-form="commerce-settings" novalidate>
+    <div class="card-title"><span><i class="fa-solid fa-coins" style="color:var(--primary)"></i> Commission et livraison</span></div>
+    <p class="small muted">Le client paie GreenFlow à la livraison (produits + livraison). Vous payez ensuite le vendeur, moins votre commission.</p>
+    <div class="form-grid">
+      <div class="field"><label for="cm-pct">Commission sur les ventes (%)</label><input id="cm-pct" name="commissionPct" type="number" inputmode="decimal" min="0" max="90" step="0.5" value="${c.commissionPct}"></div>
+      <div class="field"><label for="cm-fee">Frais de livraison (FCFA)</label><input id="cm-fee" name="deliveryFee" type="number" inputmode="numeric" min="0" step="50" value="${c.deliveryFee}"></div>
+      <div class="field"><label for="cm-free">Livraison offerte dès (FCFA)</label><input id="cm-free" name="freeFrom" type="number" inputmode="numeric" min="0" step="500" value="${c.freeFrom}"><p class="help">0 = jamais offerte.</p></div>
+      <div class="field"><label for="cm-min">Commande minimum (FCFA)</label><input id="cm-min" name="minOrder" type="number" inputmode="numeric" min="0" step="500" value="${c.minOrder}"><p class="help">0 = pas de minimum.</p></div>
+      <div class="field full"><label for="cm-zone">Zone de livraison</label><input id="cm-zone" name="zone" maxlength="60" value="${esc(c.zone)}" placeholder="ex. Douala"></div>
+    </div>
+    <p class="xs muted">Les nouveaux tarifs s'appliquent aux nouvelles commandes ; les commandes déjà passées gardent leurs montants.</p>
+    <button class="btn btn-primary" type="submit">Enregistrer</button></form>`;
+}
+/* Mes gains : commissions + frais de livraison des commandes livrées, et ce qui reste à payer aux vendeurs. */
+function earningsView(d) {
+  const del = d.orders.filter(o => o.status === 'delivered'); const sum = (a, f) => a.reduce((s, o) => s + f(o), 0);
+  const com = sum(del, orderCommission), fees = sum(del, orderFee), cash = sum(del, orderToPay);
+  const unpaid = del.filter(o => !(o.payout && o.payout.status === 'paid')), owed = sum(unpaid, sellerNet), paidOut = sum(del, sellerNet) - owed;
+  const months = []; for (let i = 5; i >= 0; i--) { const a = new Date(); a.setDate(1); a.setHours(0, 0, 0, 0); a.setMonth(a.getMonth() - i); const b = new Date(a); b.setMonth(b.getMonth() + 1); months.push({ label: a.toLocaleDateString('fr-FR', { month: 'short' }), value: sum(del.filter(o => o.updatedAt >= a.getTime() && o.updatedAt < b.getTime()), o => orderCommission(o) + orderFee(o)) }); }
+  const bySeller = {}; unpaid.forEach(o => { const s = bySeller[o.producerId] = bySeller[o.producerId] || { n: 0, amount: 0 }; s.n++; s.amount += sellerNet(o); });
+  return dashTitle('Mes gains', `Commission ${commerce().commissionPct} % + frais de livraison, sur les commandes livrées.`) +
+    `<div class="kpis">${kpi('fa-bag-shopping', fcfa(cash), 'Encaissé chez les clients')}${kpi('fa-store', fcfa(com), 'Commissions', 'blue')}${kpi('fa-truck-fast', fcfa(fees), 'Frais de livraison', 'amber')}${kpi('fa-coins', fcfa(com + fees), 'Vos gains', 'purple')}</div>
+    <div class="kpis">${kpi('fa-clock', fcfa(owed), 'À payer aux vendeurs', 'amber')}${kpi('fa-circle-check', fcfa(paidOut), 'Déjà payé aux vendeurs')}${kpi('fa-receipt', del.length, 'Commandes livrées', 'blue')}${kpi('fa-scale-balanced', fcfa(del.length ? (com + fees) / del.length : 0), 'Gain moyen par commande', 'purple')}</div>
+    <div class="grid-2"><div class="card card-pad"><div class="card-title">Vos gains — 6 derniers mois (FCFA)</div>${lineChart(months, 'Gains par mois')}</div>
+      <div class="card card-pad"><div class="card-title">Vendeurs à payer</div>${Object.keys(bySeller).length ? Object.entries(bySeller).map(([id, s]) => { const u = Store.user(id); return `<div class="list-item">${avatarHtml(u)}<span style="flex:1;min-width:0"><b>${esc(u ? Auth.displayName(u) : 'Vendeur')}</b><br><span class="xs muted">${plural(s.n, 'commande', 'commandes')}${u && u.momo ? ' · MoMo ' + esc(fmtPhone(u.momo)) : ''}${u && u.om ? ' · OM ' + esc(fmtPhone(u.om)) : ''}${u && !u.momo && !u.om && u.whatsapp ? ' · ' + esc(fmtPhone(u.whatsapp)) : ''}</span></span><b class="small">${fcfa(s.amount)}</b><button class="btn btn-outline btn-xs" data-action="payout-seller" data-id="${id}">Payé</button></div>`; }).join('') : '<p class="small muted">Aucun vendeur à payer.</p>'}</div></div>
+    <p class="xs muted mt-2"><i class="fa-solid fa-circle-info"></i> Ces gains ne déduisent pas encore vos dépenses (moto, carburant, emballages). Notez-les à part pour connaître votre bénéfice réel.</p>`;
+}
 function cloudCardHtml() {
   const on = Cloud.on(), st = Cloud.status;
   const badge = !on ? '<span class="badge amber">Désactivée</span>' : st === 'ok' ? '<span class="badge green">Connectée</span>' : st === 'offline' ? '<span class="badge amber">Hors ligne</span>' : st === 'error' ? '<span class="badge red">Erreur</span>' : '<span class="badge">…</span>';
@@ -2962,19 +3011,19 @@ function cloudCardHtml() {
     </ol>
     <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-outline btn-sm" data-action="copy-rules"><i class="fa-regular fa-copy"></i>Copier les règles</button><button class="btn btn-outline btn-sm" data-action="show-rules"><i class="fa-solid fa-shield-halved"></i>Voir les règles</button>${on ? `<button class="btn btn-primary btn-sm" data-action="download-site"><i class="fa-solid fa-download"></i>Télécharger le site configuré</button><button class="btn btn-ghost btn-sm" data-action="cloud-sync"><i class="fa-solid fa-rotate"></i>Synchroniser</button>` : ''}</div>
     ${on && CLOUD_CONFIG.projectId ? '<p class="xs muted mt-1 mb-0">Ce fichier contient déjà la configuration de la base : il est prêt à être publié.</p>' : ''}
-    <p class="xs muted mt-1 mb-0">La sécurité vient des règles Firestore et de la connexion par email vérifié : chacun ne modifie que ses propres produits, et les commandes ne sont visibles que par l'acheteur, le vendeur et l'administrateur.</p>
+    <p class="xs muted mt-1 mb-0">La sécurité vient des règles Firestore et de la connexion par email vérifié : chacun ne modifie que ses propres produits ; l'adresse et le téléphone du client ne sont visibles que par lui et l'administrateur, et ceux du vendeur seulement par lui et l'administrateur.</p>
   </div>`;
 }
 function viewAdmin(r, user) {
   const d = Store.data; const openReports = d.reports.filter(x => x.status === 'open').length; const unread = d.messages.filter(m => !m.read).length;
-  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
+  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: d.orders.filter(o => ['pending', 'accepted', 'pickedup'].includes(o.status)).length }, { id: 'earnings', label: 'Mes gains', icon: 'fa-coins' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
   const tab = tabs.some(t => t.id === r.param) ? r.param : 'overview';
   const paid = d.users.filter(u => plan(u) !== 'basic'); let c = '';
   if (tab === 'overview') {
-    const gmv = d.orders.filter(o => o.status === 'completed').reduce((s, o) => s + o.total, 0);
+    const gmv = d.orders.filter(o => o.status === 'delivered').reduce((s, o) => s + o.total, 0);
     c = dashTitle('Vue d\'ensemble de la plateforme', 'Chiffres en direct.') +
       `<div class="kpis">${kpi('fa-users', d.users.length, 'Utilisateurs')}${kpi('fa-tractor', d.users.filter(u => u.role === 'producer').length, 'Producteurs', 'blue')}${kpi('fa-seedling', d.products.length, 'Produits', 'amber')}${kpi('fa-receipt', d.orders.length, 'Commandes', 'purple')}</div>
-      <div class="kpis">${kpi('fa-coins', fcfa(gmv), 'Valeur des commandes terminées')}${kpi('fa-heart', d.products.reduce((s, p) => s + (p.likes || []).length, 0), "J'aime", 'amber')}${kpi('fa-comment', (d.reviews || []).length, 'Avis', 'purple')}${kpi('fa-flag', openReports, 'Signalements ouverts', 'blue')}</div>
+      <div class="kpis">${kpi('fa-coins', fcfa(gmv), 'Ventes livrées')}${kpi('fa-heart', d.products.reduce((s, p) => s + (p.likes || []).length, 0), "J'aime", 'amber')}${kpi('fa-comment', (d.reviews || []).length, 'Avis', 'purple')}${kpi('fa-flag', openReports, 'Signalements ouverts', 'blue')}</div>
       <div class="grid-2"><div class="card card-pad"><div class="card-title">Commandes — 14 derniers jours</div>${lineChart(dailySeries(d.orders, 14, () => 1), 'Commandes par jour')}</div><div class="card card-pad"><div class="card-title">Commandes par statut</div>${barList(Object.keys(STATUS_META).map(s => ({ label: STATUS_META[s].label, value: d.orders.filter(o => o.status === s).length })))}</div></div>
       <div class="grid-2e mt-3"><div class="card card-pad"><div class="card-title">Produits par catégorie</div>${barList(CATEGORIES.map(c2 => ({ label: c2.name, value: d.products.filter(p => p.category === c2.id).length })))}</div>
       <div class="card card-pad"><div class="card-title">Derniers inscrits <a class="btn btn-ghost btn-sm" href="#/admin/users">Gérer</a></div>${d.users.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 5).map(u => `<div class="list-item">${avatarHtml(u)}<span style="flex:1;min-width:0"><b class="small">${esc(Auth.displayName(u))}</b><br><span class="xs muted">${esc(u.email)}</span></span><span class="badge">${roleLabel(u.role)}</span></div>`).join('')}</div></div>`;
@@ -2982,8 +3031,8 @@ function viewAdmin(r, user) {
   if (tab === 'users') {
     const q = UI.adminUserQ.toLowerCase(); const list = d.users.filter(u => !q || [u.name, u.email, u.farmName, u.role, u.location].join(' ').toLowerCase().includes(q));
     c = dashTitle('Utilisateurs', plural(d.users.length, 'compte', 'comptes')) + `<form class="toolbar" data-form="admin-user-search" role="search"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><label class="sr-only" for="au-q">Rechercher</label><input id="au-q" name="q" class="input" type="search" placeholder="Nom, email, rôle" value="${esc(UI.adminUserQ)}"></div><button class="btn btn-primary">Rechercher</button></form>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Formule</th><th>Ville</th><th>Inscrit le</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
-      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.fbVerified ? ' <span class="badge green">Email vérifié</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${esc(u.location || '—')}</td><td class="small">${fmtDate(u.createdAt)}</td>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Formule</th><th>Téléphone</th><th>Inscrit le</th><th>Statut</th><th>Actions</th></tr></thead><tbody>
+      ${list.map(u => `<tr><td><div class="t-prod">${avatarHtml(u)}<span><b>${esc(Auth.displayName(u))}</b>${u.fbVerified ? ' <span class="badge green">Email vérifié</span>' : ''}<br><span class="xs muted">${esc(u.email)}</span></span></div></td><td><span class="badge ${u.role === 'admin' ? 'purple' : u.role === 'producer' ? 'green' : 'blue'}">${roleLabel(u.role)}</span></td><td>${esc(PLANS[plan(u)].name.replace('GreenFlow ', ''))}</td><td class="small">${u.whatsapp ? phoneHtml(u.whatsapp) : '—'}</td><td class="small">${fmtDate(u.createdAt)}</td>
         <td>${u.status === 'active' ? '<span class="badge green">Actif</span>' : '<span class="badge red">Suspendu</span>'}</td>
         <td><div class="actions">${u.role === 'admin' ? '<span class="xs muted">Protégé</span>' : `<button class="btn btn-outline btn-xs" data-action="admin-toggle-user" data-id="${u.id}">${u.status === 'active' ? 'Suspendre' : 'Réactiver'}</button><button class="btn btn-outline btn-xs" data-action="admin-reset-pw" data-id="${u.id}">${FBAuth.on() ? 'Envoyer un lien mot de passe' : 'Nouveau mot de passe'}</button><button class="btn btn-danger btn-xs" data-action="admin-delete-user" data-id="${u.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button>`}</div></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucun résultat.</td></tr>'}</tbody></table></div>`;
   }
@@ -2995,8 +3044,10 @@ function viewAdmin(r, user) {
   if (tab === 'orders') {
     const f = UI.adminOrderStatus; const list = d.orders.filter(o => f === 'all' || o.status === f).sort((a, b) => b.createdAt - a.createdAt);
     c = dashTitle('Commandes', plural(d.orders.length, 'commande', 'commandes')) + `<div class="chips mb-2">${['all', ...Object.keys(STATUS_META)].map(s => `<button class="chip ${f === s ? 'active' : ''}" data-action="filter-admin-orders" data-status="${s}">${s === 'all' ? 'Toutes' : STATUS_META[s].label} (${s === 'all' ? d.orders.length : d.orders.filter(o => o.status === s).length})</button>`).join('')}</div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Commande</th><th>Date</th><th>Acheteur</th><th>Producteur</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>${list.map(o => `<tr><td><b>n°${shortId(o.id)}</b></td><td class="small">${fmtDate(o.createdAt)}</td><td class="small">${esc(o.buyerName)}</td><td class="small">${esc(o.producerName)}</td><td><b>${fcfa(o.total)}</b></td><td>${statusBadge(o.status)}</td><td><button class="btn btn-ghost btn-xs" data-action="order-details" data-id="${o.id}">Détails</button></td></tr>`).join('') || '<tr><td colspan="7" class="center muted">Aucune commande.</td></tr>'}</tbody></table></div>`;
+      <div class="kpis">${kpi('fa-clock', d.orders.filter(o => o.status === 'pending').length, 'Attendent le vendeur', 'amber')}${kpi('fa-store', d.orders.filter(o => o.status === 'accepted').length, 'À récupérer', 'blue')}${kpi('fa-truck-fast', d.orders.filter(o => o.status === 'pickedup').length, 'En livraison', 'purple')}${kpi('fa-coins', d.orders.filter(o => o.status === 'delivered' && !(o.payout && o.payout.status === 'paid')).length, 'Vendeurs à payer')}</div>
+      ${list.length ? list.map(o => orderCard(o, user, 'admin')).join('') : emptyState('fa-receipt', 'Aucune commande', 'Aucune commande avec ce statut.')}`;
   }
+  if (tab === 'earnings') c = earningsView(d);
   if (tab === 'reports') {
     const list = d.reports.slice().sort((a, b) => b.at - a.at);
     c = dashTitle('Signalements', 'Annonces signalées par les utilisateurs.') + (list.length ? list.map(x => { const p = Store.product(x.productId); const rep = Store.user(x.userId); return `<div class="order-card"><div><b>${esc(x.reason)}</b> ${x.status === 'open' ? '<span class="badge red">Ouvert</span>' : '<span class="badge green">Traité</span>'}<br><span class="small muted">${fmtDate(x.at, true)} · par ${esc(rep ? rep.name : 'compte supprimé')} · produit : ${esc(p ? p.name : x.productName || 'supprimé')}</span></div>
@@ -3016,7 +3067,7 @@ function viewAdmin(r, user) {
   if (tab === 'settings') {
     const s = d.settings;
     c = dashTitle('Paramètres', '') + `<div class="grid-2e">
-      <form class="card card-pad" data-form="admin-settings" novalidate>
+      <div>${commerceFormHtml()}<form class="card card-pad" data-form="admin-settings" novalidate>
         <div class="card-title">Coordonnées publiques</div><p class="small muted">Affichées dans le pied de page et la page Contact. Laissez vide pour masquer.</p>
         <div class="field"><label for="st-addr">Adresse</label><input id="st-addr" name="address" maxlength="120" value="${esc(s.contact.address)}"></div>
         <div class="form-grid"><div class="field"><label for="st-phone">Téléphone</label><input id="st-phone" name="phone" type="tel" value="${esc(s.contact.phone ? fmtPhone(normPhone(s.contact.phone) || s.contact.phone) : '')}" placeholder="6XX XXX XXX"></div>
@@ -3025,7 +3076,7 @@ function viewAdmin(r, user) {
         <div class="card-title mt-2">Réseaux sociaux</div>
         ${[['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok']].map(x => `<div class="field"><label for="st-${x[0]}">${x[1]} (lien)</label><input id="st-${x[0]}" name="${x[0]}" type="url" value="${esc(s.social[x[0]])}" placeholder="https://"></div>`).join('')}
         <button class="btn btn-primary" type="submit">Enregistrer</button>
-      </form>
+      </form></div>
       <div><form class="card card-pad mb-2" data-form="auth-settings" novalidate>
         <div class="card-title"><span><i class="fa-regular fa-envelope" style="color:var(--primary)"></i> Connexion par email</span>${FBAuth.on() ? '<span class="badge green">Activée</span>' : '<span class="badge amber">Locale</span>'}</div>
         <p class="small">${FBAuth.on() ? 'Les nouveaux comptes reçoivent un vrai email de vérification, et « Mot de passe oublié » envoie un vrai lien par email.' : "Pour l'instant, les comptes sont vérifiés seulement sur cet appareil, sans email. Activez la vraie vérification par email (gratuit) :"}</p>
@@ -3175,38 +3226,40 @@ function aiMd(text) {
 }
 
 /* Guide complet du site, donné à l'IA pour qu'elle connaisse tout le logiciel. */
-const APP_GUIDE = `GUIDE COMPLET DE GREENFLOW (le site/logiciel sur lequel tu es intégré)
-Pages : Accueil · Marketplace (recherche, 8 catégories : Fruits, Légumes, Céréales, Tubercules, Élevage, Volaille, Poisson, Transformés ; filtres ville et prix max ; tri) · Producteurs (liste et profils) · GreenFlow AI (toi) · Tarifs · Contact & FAQ · Panier · Tableau de bord · Administration.
-Comptes : inscription gratuite comme Acheteur ou Producteur (nom, email, téléphone, ville, mot de passe de 8 caractères minimum). Un acheteur peut devenir producteur depuis Tableau de bord → Profil. Les producteurs peuvent aussi acheter chez d'autres producteurs.
-Fiche produit : photos (jusqu'à 5), prix en FCFA par unité, stock, localisation, conservation, date de récolte, badge de fraîcheur, contrôle qualité IA, numéro de téléphone du producteur (bouton copier / appeler), boutons Ajouter au panier, Livraison, J'aime, Favoris (enregistrer), Partager, Signaler, et une section Avis et commentaires (note de 1 à 5 étoiles + commentaire ; le producteur peut répondre).
+function appGuide() { const cm = commerce(); return `GUIDE COMPLET DE GREENFLOW (le site/logiciel sur lequel tu es intégré)
+Pages : Accueil · Marketplace (recherche, 8 catégories : Fruits, Légumes, Céréales, Tubercules, Élevage, Volaille, Poisson, Transformés ; filtre prix max ; tri) · Producteurs (liste et profils) · GreenFlow AI (toi) · Tarifs · Contact & FAQ · Panier · Tableau de bord · Administration.
+Comptes : inscription gratuite comme Client ou Vendeur/Producteur (nom, email, téléphone, mot de passe de 8 caractères minimum ; le vendeur indique aussi l'adresse où GreenFlow récupère ses produits). Un acheteur peut devenir producteur depuis Tableau de bord → Profil. Les producteurs peuvent aussi acheter chez d'autres producteurs.
+Fiche produit : photos (jusqu'à 5), prix en FCFA par unité, stock, conservation, date de récolte, badge de fraîcheur, contrôle qualité IA, boutons Ajouter au panier, Commander, J'aime, Favoris (enregistrer), Partager, Signaler, et une section Avis et commentaires (note de 1 à 5 étoiles + commentaire ; le producteur peut répondre).
 Fraîcheur : chaque produit a une date de récolte et un mode de conservation (ambiant, ombre aérée, réfrigéré/glace, congelé, séché/fumé, animal vivant). Le site estime chaque jour combien de jours le produit reste bon ; badges : Très frais, Frais, À consommer vite, Fraîcheur à vérifier. Si le producteur a lancé le contrôle qualité IA (photos + vidéo filmée), l'estimation de l'IA est utilisée et diminue avec les jours.
 Contrôle qualité IA (producteur) : Tableau de bord → Ajouter/Modifier un produit → ajouter des photos ou « Filmer / ajouter une vidéo » → « Analyser la qualité ». L'IA donne un état (excellent, bon, moyen, médiocre, impropre), une note sur 100, des observations, des conseils de conservation et les jours restants. Refaire l'analyse avec une photo du jour pour mettre à jour.
-Commander : 1) panier puis Confirmer (retrait ou livraison) — une commande par producteur ; ou 2) bouton « Livraison » sur un produit : quantité, date souhaitée, adresse « Où livrer ? », téléphone, mode de paiement, message au producteur. C'est le vendeur qui indique ses moyens de livraison (moto, tricycle, taxi, voiture, camionnette, camion) dans son profil et qui choisit le moyen pour chaque commande ; l'acheteur le voit dans sa commande. Les frais de transport se fixent avec le producteur.
-Statuts : En attente → Acceptée → En préparation → Prête → Terminée (ou Annulée ; l'acheteur peut annuler tant que c'est En attente ; le stock est remis). Le producteur gère tout dans Tableau de bord → Commandes. Notifications via la cloche.
-Paiement : directement au producteur, par MTN Mobile Money (code *126#), Orange Money (code #150#) ou espèces à la remise. Le numéro MoMo/OM du producteur s'affiche dans la commande ; après avoir payé, l'acheteur saisit la référence de transaction et clique « J'ai payé » ; le producteur vérifie le SMS et clique « Confirmer le paiement reçu ». GreenFlow n'encaisse pas l'argent et ne débite pas automatiquement les comptes.
+Fonctionnement : GreenFlow est l'intermédiaire. Le client commande et paie GreenFlow ; GreenFlow récupère les produits chez le vendeur et les livre lui-même. Le client ne voit ni le téléphone ni l'adresse du vendeur, et le vendeur ne voit ni le téléphone ni l'adresse du client. Il n'y a pas de retrait sur place et le vendeur ne livre pas.
+Commander : 1) panier puis Confirmer — une commande par vendeur, une seule livraison ; ou 2) bouton « Commander » sur un produit. On indique : où livrer (quartier, repère), téléphone, date souhaitée, instructions pour le livreur.
+Livraison : par GreenFlow, ${cm.deliveryFee ? cm.deliveryFee + ' FCFA' : 'offerte'} à ${cm.zone}${cm.freeFrom ? ', offerte dès ' + cm.freeFrom + " FCFA d'achat" : ''}${cm.minOrder ? ' ; commande minimum ' + cm.minOrder + ' FCFA de produits' : ''}.
+Statuts : En attente du vendeur → Confirmée (le vendeur confirme que les produits sont prêts) → En livraison (GreenFlow les a récupérés) → Livrée (ou Annulée ; le client peut annuler tant que c'est En attente ; le stock est remis). Notifications via la cloche.
+Paiement : à la livraison, en espèces, au livreur GreenFlow (produits + livraison). Le paiement Mobile Money en ligne (CinetPay) arrivera plus tard. Après la livraison, GreenFlow paie le vendeur : le montant de la vente moins la commission de ${cm.commissionPct} %.
 S'abonner à un fermier : bouton « S'abonner » sur le profil d'un producteur, la liste des producteurs ou une fiche produit → on reçoit une notification à chaque nouveau produit. Liste dans Tableau de bord → Favoris → Mes abonnements.
-Prix : GreenFlow est 100 % gratuit pour tout le monde — aucun abonnement payant, aucune commission. On paie seulement les produits, directement au producteur.
-Producteur — tableau de bord : Vue d'ensemble, Mes produits (stock modifiable, masquer/afficher, modifier, supprimer), Ajouter un produit, Commandes, Historique des ventes, Statistiques, Profil (photo de profil, photo de couverture, numéros MoMo et Orange Money, présentation), Abonnement.
-Acheteur — tableau de bord : commandes et paiements, favoris, abonnements aux fermiers, profil.
-Administration : utilisateurs (suspendre/supprimer), modération des produits, commandes, signalements, messages de contact, intelligence artificielle, paramètres (coordonnées, numéros de paiement, réseaux sociaux, export, remise à zéro).
-Données : enregistrées dans le navigateur de l'appareil (version actuelle sans serveur central).`;
+Prix : inscription gratuite, aucun abonnement. Le client paie les produits + la livraison. Le vendeur paie une commission de ${cm.commissionPct} % sur ce qui est vendu et livré (retenue par GreenFlow).
+Producteur — tableau de bord : Vue d'ensemble, Mes produits (stock modifiable, masquer/afficher, modifier, supprimer), Ajouter un produit, Commandes, Historique des ventes (montant reçu après commission, payé ou à recevoir), Statistiques, Profil (photo de profil, photo de couverture, numéros MoMo et Orange Money pour être payé, adresse de récupération privée, présentation).
+Client — tableau de bord : commandes, favoris, abonnements aux fermiers, profil.
+Administration (GreenFlow) : utilisateurs (suspendre/supprimer), modération des produits, commandes (adresses et téléphones pour récupérer et livrer, statuts récupérée/livrée, vendeur payé), Mes gains (commissions + livraison, vendeurs à payer), signalements, messages de contact, intelligence artificielle, paramètres (commission, frais de livraison, minimum de commande, coordonnées, réseaux sociaux, export, remise à zéro).
+Données : partagées en ligne quand la base Firestore est activée, sinon enregistrées sur l'appareil.`; }
 function aiUserContext(u) {
   if (!u) return 'Visiteur non connecté.';
-  const lines = [`Utilisateur connecté : ${u.name} (${roleLabel(u.role)}${u.location ? ', ' + u.location : ''}).`];
+  const lines = [`Utilisateur connecté : ${u.name} (${roleLabel(u.role)}).`];
   const ords = (u.role === 'producer' ? Orders.forProducer(u.id) : Orders.forBuyer(u.id)).slice(0, 8);
-  if (ords.length) lines.push('Ses commandes récentes :\n' + ords.map(o => `- n°${shortId(o.id)} ${fmtDate(o.createdAt)} | ${o.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', ')} | ${o.total} FCFA | ${STATUS_META[o.status].label} | ${o.delivery === 'delivery' ? 'livraison ' + ((deliveryOf(o.transport) || {}).name || '') + ' à ' + o.address : 'retrait'} | paiement ${(payOf(o.payment && o.payment.method) || {}).name || ''} (${{ unpaid: 'non payé', declared: 'déclaré', confirmed: 'reçu' }[(o.payment && o.payment.status) || 'unpaid']}) | ${u.role === 'producer' ? 'acheteur ' + o.buyerName : 'producteur ' + o.producerName}`).join('\n'));
+  if (ords.length) lines.push('Ses commandes récentes :\n' + ords.map(o => `- n°${shortId(o.id)} ${fmtDate(o.createdAt)} | ${o.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', ')} | ${o.total} FCFA | ${STATUS_META[o.status].label} | livraison GreenFlow${o.address && u.id === o.buyerId ? ' à ' + o.address : ''} | à payer à la livraison ${orderToPay(o)} FCFA${u.id === o.producerId ? ` | le vendeur reçoit ${sellerNet(o)} FCFA (${o.payout && o.payout.status === 'paid' ? 'payé' : 'pas encore payé'})` : ''} | ${u.id === o.producerId ? 'client GreenFlow' : 'vendeur ' + o.producerName}`).join('\n'));
   if (u.role === 'producer') { const mine = Store.data.products.filter(p => p.producerId === u.id); if (mine.length) lines.push('Ses produits :\n' + mine.map(p => { const f = freshness(p); return `- ${p.name} | ${p.price} FCFA/${p.unit} | stock ${p.quantity} | ${p.status === 'active' ? 'visible' : 'masqué'} | ${f ? f.text : ''}${p.quality ? ` | qualité IA ${p.quality.etat} ${p.quality.score}/100` : ''} | ${p.views} vues, ${(p.likes || []).length} j'aime, ${productReviews(p.id).length} avis`; }).join('\n')); }
   const fol = (u.following || []).map(id => Store.user(id)).filter(Boolean); if (fol.length) lines.push('Abonné aux fermiers : ' + fol.map(x => x.farmName).join(', ') + '.');
   return lines.join('\n');
 }
 function aiSystemPrompt() {
   const u = Auth.current(); const prods = Store.publicProducts().filter(p => p.quantity > 0).slice(0, 200);
-  const catalog = prods.map(p => { const pr = Store.user(p.producerId); const f = freshness(p); const r = ratingOf(p.id); return `- id=${p.id} | ${p.name} | ${catOf(p.category).name} | ${p.price} FCFA / ${p.unit} | stock ${p.quantity} ${p.unit} | ${p.location} | ${pr ? Auth.displayName(pr) : '?'} | ${f ? f.label + ' (' + f.text + ')' : ''}${p.quality ? ` | qualité IA ${p.quality.etat} ${p.quality.score}/100` : ''}${r.n ? ` | note ${r.avg.toFixed(1)}/5 (${r.n} avis)` : ''} | ${(p.likes || []).length} j'aime${p.example ? ' | EXEMPLE' : ''}`; }).join('\n');
-  return `Tu es GreenFlow AI 2.0, l'assistant intelligent de GreenFlow, une marketplace agricole basée à Douala (Cameroun) qui relie directement producteurs et acheteurs.
+  const catalog = prods.map(p => { const pr = Store.user(p.producerId); const f = freshness(p); const r = ratingOf(p.id); return `- id=${p.id} | ${p.name} | ${catOf(p.category).name} | ${p.price} FCFA / ${p.unit} | stock ${p.quantity} ${p.unit} | ${pr ? Auth.displayName(pr) : '?'} | ${f ? f.label + ' (' + f.text + ')' : ''}${p.quality ? ` | qualité IA ${p.quality.etat} ${p.quality.score}/100` : ''}${r.n ? ` | note ${r.avg.toFixed(1)}/5 (${r.n} avis)` : ''} | ${(p.likes || []).length} j'aime${p.example ? ' | EXEMPLE' : ''}`; }).join('\n');
+  return `Tu es GreenFlow AI 2.0, l'assistant intelligent de GreenFlow, une marketplace agricole basée à Douala (Cameroun) : les clients commandent, GreenFlow récupère les produits chez les vendeurs et les livre, paiement à la livraison.
 Tu es un expert polyvalent : tu connais parfaitement ce site (guide ci-dessous), et tu peux aussi répondre à TOUTES les autres questions — agriculture, élevage, pêche, maladies des plantes, conservation, recettes camerounaises, commerce, prix, gestion, technologie, culture générale, etc. Ne refuse pas une question sous prétexte qu'elle ne concerne pas GreenFlow : réponds-y simplement et utilement. Si tu n'es pas sûr, donne ta meilleure réponse en le signalant, plutôt que de dire non.
 Réponds dans la langue de l'utilisateur (français par défaut), de façon chaleureuse, concrète et concise. Utilise un markdown simple (gras, listes) et des montants en FCFA. Pour expliquer une fonction du site, donne les étapes exactes (menus et boutons).
 
-${APP_GUIDE}
+${appGuide()}
 
 Catalogue actuel (produits en stock) :
 ${catalog || '(aucun produit en stock pour le moment)'}
@@ -3415,7 +3468,7 @@ function aiMatchProducts(text) {
 }
 function aiProd(p) {
   const pr = Store.user(p.producerId);
-  return `<button class="ai-prod" data-action="open-product" data-id="${p.id}"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span style="flex:1;min-width:0"><b class="small">${esc(p.name)}</b>${p.example ? ' <span class="badge demo" style="font-size:10px">Exemple</span>' : ''} <span class="xs muted">· ${esc(pr ? Auth.displayName(pr) : '')}</span><br><span class="small" style="color:var(--secondary);font-weight:700">${fcfa(p.price)} / ${esc(p.unit)}</span> <span class="xs muted">· ${esc(p.location)}</span></span><i class="fa-solid fa-chevron-right xs muted"></i></button>`;
+  return `<button class="ai-prod" data-action="open-product" data-id="${p.id}"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span style="flex:1;min-width:0"><b class="small">${esc(p.name)}</b>${p.example ? ' <span class="badge demo" style="font-size:10px">Exemple</span>' : ''} <span class="xs muted">· ${esc(pr ? Auth.displayName(pr) : '')}</span><br><span class="small" style="color:var(--secondary);font-weight:700">${fcfa(p.price)} / ${esc(p.unit)}</span></span><i class="fa-solid fa-chevron-right xs muted"></i></button>`;
 }
 function aiProds(list) { return `<div class="ai-prods">${list.map(aiProd).join('')}</div>`; }
 function aiLocalReply(raw, hasImage) {
@@ -3424,7 +3477,6 @@ function aiLocalReply(raw, hasImage) {
   const money = (t.match(/\d[\d\s.,]*\d|\d+/g) || []).map(s => parseInt(s.replace(/[\s.,]/g, ''), 10)).filter(n => n >= 100);
   const people = (t.match(/(\d+)\s*(personnes|pers|people)/) || [])[1];
   const catHit = CATEGORIES.find(c => t.includes(aiNorm(c.name).replace(/s$/, '')) || t.includes(c.id.replace(/s$/, '')));
-  const cityHit = [...new Set(all.map(p => cityOf(p.location)))].find(c => c && t.includes(aiNorm(c)));
   const out = (html, suggest) => ({ html, suggest: suggest || AI_SUGGESTIONS.slice(0, 4) });
   const emptyNote = !all.length ? '<p>La marketplace ne contient encore aucun produit en stock. Revenez bientôt — ou, si vous êtes producteur, <a href="#/register?role=producer">publiez le premier</a> !</p>' : '';
 
@@ -3434,14 +3486,13 @@ function aiLocalReply(raw, hasImage) {
   if (money.length && has('budget', 'fcfa', 'cfa', 'xaf', 'moins de', 'maximum', 'j\'ai', 'avec')) {
     const budget = money[0];
     let pool = matches.length ? matches : (catHit ? all.filter(p => p.category === catHit.id) : all);
-    if (cityHit) pool = pool.filter(p => cityOf(p.location) === cityHit);
     const fit = pool.filter(p => p.price <= budget).sort((a, b) => a.price - b.price);
     if (!fit.length) return out(`<p>Avec <b>${fcfa(budget)}</b>, je ne trouve pas de produit correspondant en stock.${pool.length ? ` Le moins cher de cette sélection coûte ${fcfa(Math.min(...pool.map(p => p.price)))}.` : ''}</p>${emptyNote}`, ['Quelles catégories existent ?', "J'ai un budget de 20 000 FCFA"]);
     const basket = []; let left = budget;
     for (const p of fit) { if (p.price <= left) { basket.push(p); left -= p.price; } if (basket.length >= 4) break; }
-    return out(`<p>Voici ce qui rentre dans un budget de <b>${fcfa(budget)}</b>${people ? ` pour <b>${people} personnes</b>` : ''}${cityHit ? ` vers <b>${esc(cityHit)}</b>` : ''} :</p>${aiProds(fit.slice(0, 5))}
+    return out(`<p>Voici ce qui rentre dans un budget de <b>${fcfa(budget)}</b>${people ? ` pour <b>${people} personnes</b>` : ''} :</p>${aiProds(fit.slice(0, 5))}
       <p><b>Exemple de panier</b> (1 unité de chaque) : ${basket.map(p => esc(p.name)).join(' + ')} = <b>${fcfa(budget - left)}</b>, il reste ${fcfa(left)}.</p>
-      ${people ? `<p><i class="fa-regular fa-lightbulb" style="color:var(--primary)"></i> Pour ${people} personnes, une base courante : plantain ou tubercules + légumes pour la sauce + une protéine (poisson, poulet, œufs). Demandez un prix de gros aux producteurs.</p>` : ''}`, ['Comment passer une commande ?', 'Comparer le prix du poisson']);
+      ${people ? `<p><i class="fa-regular fa-lightbulb" style="color:var(--primary)"></i> Pour ${people} personnes, une base courante : plantain ou tubercules + légumes pour la sauce + une protéine (poisson, poulet, œufs). Pour de grosses quantités, écrivez à GreenFlow depuis la page Contact.</p>` : ''}`, ['Comment passer une commande ?', 'Comparer le prix du poisson']);
   }
   if (has('conseil', 'astuce', 'vendre plus', 'plus de ventes', 'plus de clients', 'ameliorer', 'attirer'))
     return out(`<p>Conseils pratiques pour vendre plus sur GreenFlow :</p><ul><li><i class="fa-solid fa-camera" style="color:var(--primary);width:18px"></i> <b>Des photos nettes à la lumière du jour</b>, montrant le vrai produit et son conditionnement (jusqu'à 5 photos).</li><li><i class="fa-solid fa-pen" style="color:var(--primary);width:18px"></i> <b>Une description précise</b> : variété, calibre, fraîcheur, date de récolte, quantité minimale.</li><li><i class="fa-solid fa-coins" style="color:var(--primary);width:18px"></i> <b>Un prix clair par unité</b> (kg, régime, sac) et une remise pour les restaurants.</li><li><i class="fa-solid fa-box-open" style="color:var(--primary);width:18px"></i> <b>Un stock à jour</b> pour éviter les commandes impossibles.</li><li><i class="fa-solid fa-bolt" style="color:var(--primary);width:18px"></i> <b>Répondre vite</b> : acceptez ou refusez les commandes le jour même.</li><li><i class="fa-solid fa-comment" style="color:var(--primary);width:18px"></i> <b>Être joignable sur WhatsApp</b> et confirmer les détails par écrit.</li></ul>`, ['Comment ajouter un produit ?', 'Comment fonctionne la livraison ?']);
@@ -3453,14 +3504,12 @@ function aiLocalReply(raw, hasImage) {
   }
   if (has('saison', 'pluie', 'seche', 'planter', 'plantation', 'recolte'))
     return out(`<p>À Douala et dans le Littoral, le climat est humide avec une <b>longue saison des pluies (environ mars à novembre)</b> et une <b>période plus sèche (environ décembre à février)</b>. En général :</p><ul><li>Beaucoup de légumes sont plus faciles à produire et à transporter en saison sèche.</li><li>Le plantain et la banane sont produits toute l'année.</li><li>Les zones d'altitude (Buea, Ouest) fournissent pomme de terre, carotte et chou.</li></ul><p class="xs muted">Information générale : pour vos décisions de plantation, renseignez-vous auprès des services agricoles locaux (délégations du MINADER).</p>`);
-  if (false)
-    return out("<p>GreenFlow <b>n'encaisse aucun paiement en ligne</b>. Vous réglez directement le producteur, à la remise ou par Mobile Money entre vous.</p><p><i class='fa-regular fa-lightbulb' style='color:var(--primary)'></i> Confirmez prix, quantité et livraison par écrit sur WhatsApp avant de payer, et ne payez que ce que vous avez reçu.</p>", ['Comment passer une commande ?', 'Comment fonctionne la livraison ?']);
-  if (has('retrait', 'recuperer'))
-    return out(`<p>À la confirmation, choisissez <b>retrait chez le producteur</b> ou <b>livraison</b> (avec votre adresse). Les conditions et frais de livraison se fixent directement avec le producteur.</p><p>Suivez chaque commande : En attente → Acceptée → En préparation → Prête → Terminée, dans <a href="#/dashboard/orders">votre tableau de bord</a>.</p>`);
-  if (has('livr', 'moto', 'taxi', 'camion', 'transport', 'voiture'))
-    return out(`<p>Pour vous faire livrer, touchez <b>Livraison</b> sur un produit (ou choisissez « Livraison » dans le panier) :</p><ol style="padding-left:20px;margin:6px 0"><li>la quantité et la date souhaitée,</li><li><b>où livrer</b> (quartier, repère),</li><li>votre téléphone, le paiement (MoMo, Orange Money ou espèces) et un message.</li></ol><p>Le producteur reçoit la demande, <b>choisit le moyen de livraison</b> (moto, taxi, voiture, camion), fixe les frais avec vous et met à jour le statut. Suivi dans <a href="#/dashboard/orders">vos commandes</a>.</p>`, ['Comment payer avec MoMo ?', 'Je cherche des tomates']);
-  if (has('momo', 'mobile money', 'orange money', ' om', 'payer', 'paiement', 'argent'))
-    return out(`<p>Vous payez <b>directement le producteur</b> :</p><ul><li><b>MTN MoMo</b> : composez <b>*126#</b> et envoyez le montant au numéro MoMo affiché dans votre commande.</li><li><b>Orange Money</b> : composez <b>#150#</b> et envoyez au numéro OM affiché.</li><li>ou <b>espèces</b> à la remise.</li></ul><p>Ensuite, dans <a href="#/dashboard/orders">Mes commandes</a>, saisissez la <b>référence de la transaction</b> (reçue par SMS) et touchez « J'ai payé ». Le producteur confirme la réception.</p>`, ['Comment fonctionne la livraison ?']);
+  if (has('retrait', 'recuperer', 'sur place'))
+    return out(`<p>Il n'y a pas de retrait sur place : <b>GreenFlow livre toutes les commandes</b>. Nous récupérons les produits chez le vendeur et vous les apportons. ${deliveryText()}.</p>`, ['Comment passer une commande ?', 'Comment payer ?']);
+  if (has('livr', 'moto', 'taxi', 'camion', 'transport', 'voiture', 'expedi'))
+    return out(`<p><b>C'est GreenFlow qui livre.</b> ${deliveryText()}.</p><ol style="padding-left:20px;margin:6px 0"><li>Touchez <b>Commander</b> sur un produit (ou confirmez votre <a href="#/cart">panier</a>).</li><li>Indiquez <b>où livrer</b> (quartier, repère), votre téléphone et la date souhaitée.</li><li>Le vendeur confirme, GreenFlow récupère les produits et vous les livre.</li></ol><p>Vous suivez chaque étape dans <a href="#/dashboard/orders">Mes commandes</a> : En attente → Confirmée → En livraison → Livrée.</p>`, ['Comment payer ?']);
+  if (has('momo', 'mobile money', 'orange money', ' om', 'payer', 'paiement', 'argent', 'cinetpay'))
+    return out(`<p>Vous payez <b>à la livraison</b>, en espèces, au livreur GreenFlow : le prix des produits + la livraison. Vous voyez le montant exact dans votre commande.</p><p>Vous ne payez qu'après avoir vu vos produits. Le paiement Mobile Money en ligne arrivera bientôt.</p>`, ['Comment passer une commande ?']);
   if (has('frais', 'fraicheur', 'qualite', 'pourri', 'abime', 'bon etat', 'encore bon'))
     return out(`<p>Chaque produit affiche un <b>badge de fraîcheur</b> (Très frais, Frais, À consommer vite, Fraîcheur à vérifier) calculé chaque jour à partir de la date de récolte et du mode de conservation.</p><p>Les producteurs peuvent aussi lancer le <b>contrôle qualité IA</b> : l'IA examine leurs photos ou une vidéo, note l'état sur 100 et estime les jours restants. Le résultat apparaît sur la fiche produit.</p>${all.filter(p => { const f = freshness(p); return f && f.level === 'tres'; }).length ? `<p>Produits très frais en ce moment :</p>${aiProds(all.filter(p => { const f = freshness(p); return f && f.level === 'tres'; }).slice(0, 4))}` : ''}`);
   if (has('aimer', 'like', 'commentaire', 'commenter', 'avis', 'note', 'etoile'))
@@ -3468,23 +3517,22 @@ function aiLocalReply(raw, hasImage) {
   if (has('suivre', 'fermier') || (has('abonner', 'abonne') && has('producteur', 'ferme', 'agriculteur')))
     return out("<p>Pour vous <b>abonner à un fermier</b>, touchez « S'abonner » sur son profil, dans la liste des <a href=\"#/producers\">producteurs</a> ou sur une fiche produit. Vous recevrez une notification à chacun de ses nouveaux produits. Retrouvez-les dans Tableau de bord → Favoris.</p>", ['Voir les producteurs']);
   if (has('telephone', 'numero', 'appeler', 'contacter', 'whatsapp'))
-    return out("<p>Le <b>numéro du producteur</b> est affiché sur chaque fiche produit et sur son profil : touchez-le pour appeler, ou l'icône de copie pour l'utiliser dans WhatsApp ou un SMS.</p>");
+    return out(`<p>Pour toute question sur un produit ou une commande, contactez <b>GreenFlow</b> : <a href="${contactMailto()}">${esc(SITE_EMAIL)}</a> ou la page <a href="#/contact">Contact</a>. C'est GreenFlow qui s'occupe de la commande et de la livraison.</p>`);
   if (has('spark', 'abonnement', 'formule', 'tarif', 'premium'))
-    return out("<p><b>GreenFlow est 100 % gratuit</b> : pas d'abonnement payant, pas de commission. Acheteurs et producteurs utilisent toutes les fonctions sans payer. On paie seulement les produits, directement au producteur (MoMo, Orange Money ou espèces).</p><p>Pour suivre un fermier gratuitement, touchez « S'abonner au fermier » sur son profil.</p>");
+    return out(`<p><b>Pas d'abonnement</b> : l'inscription est gratuite pour tout le monde.</p><ul><li>Le <b>client</b> paie les produits + la livraison (${deliveryText()}).</li><li>Le <b>vendeur</b> paie une commission de ${commerce().commissionPct} % seulement sur ce qui est vendu et livré.</li></ul><p>Pour suivre un fermier gratuitement, touchez « S'abonner » sur son profil.</p>`);
   if (has('devenir', 'vendre', 'compte producteur', 'publier', 'ajouter un produit', 'ajouter produit'))
-    return out('<p>Pour vendre sur GreenFlow :</p><ol style="padding-left:20px;margin:6px 0"><li><a href="#/register?role=producer">Créez un compte producteur</a> (ou passez en producteur depuis votre profil acheteur).</li><li><b>Tableau de bord → Ajouter un produit</b> : photos, nom, catégorie, prix en FCFA, unité, quantité, localisation.</li><li>Recevez les commandes, acceptez-les et mettez à jour leur statut.</li></ol>', ['Conseils pour vendre plus', "C'est quoi Spark ?"]);
+    return out('<p>Pour vendre sur GreenFlow :</p><ol style="padding-left:20px;margin:6px 0"><li><a href="#/register?role=producer">Créez un compte producteur</a> (ou passez en producteur depuis votre profil acheteur).</li><li><b>Tableau de bord → Ajouter un produit</b> : photos, nom, catégorie, prix en FCFA, unité, quantité.</li><li>Quand une commande arrive, confirmez que les produits sont prêts : <b>GreenFlow vient les récupérer</b> chez vous et les livre au client.</li><li>Après la livraison, GreenFlow vous paie (Mobile Money ou espèces), moins la commission.</li></ol>', ['Conseils pour vendre plus', "C'est quoi Spark ?"]);
   if (has('comment', 'etape') && has('command', 'acheter', 'achat'))
-    return out('<p>Commander se fait en 4 étapes :</p><ol style="padding-left:20px;margin:6px 0"><li>Trouvez un produit dans la <a href="#/market">marketplace</a>.</li><li>Choisissez la quantité et touchez <b>Ajouter au panier</b>.</li><li>Ouvrez le <a href="#/cart">panier</a> et confirmez (retrait ou livraison). Une commande est créée par producteur.</li><li>Le producteur accepte et prépare : suivez-la dans votre tableau de bord.</li></ol>', ['Comment fonctionne la livraison ?', 'Comment payer ?']);
+    return out('<p>Commander se fait en 4 étapes :</p><ol style="padding-left:20px;margin:6px 0"><li>Trouvez un produit dans la <a href="#/market">marketplace</a>.</li><li>Choisissez la quantité et touchez <b>Ajouter au panier</b>.</li><li>Ouvrez le <a href="#/cart">panier</a>, indiquez où livrer et confirmez.</li><li>Le vendeur confirme, <b>GreenFlow récupère et vous livre</b> ; vous payez à la livraison. Suivez tout dans <a href="#/dashboard/orders">Mes commandes</a>.</li></ol>', ['Comment fonctionne la livraison ?', 'Comment payer ?']);
   if (has('categorie', 'que vendez', 'quels produits', 'types de produit'))
     return out(`<p>GreenFlow compte ${CATEGORIES.length} catégories :</p><ul>${CATEGORIES.map(c => `<li>${pic(c.id, '', 'ci')}<b>${c.name}</b> — ${c.desc} <span class="xs muted">(${all.filter(p => p.category === c.id).length} en stock)</span></li>`).join('')}</ul>`, ['Je cherche des légumes', 'Le poisson le moins cher']);
   if (has('compte', 'connexion', 'mot de passe', 'inscri'))
     return out('<p>Vous pouvez <a href="#/register">créer un compte</a> acheteur ou producteur, puis vous <a href="#/login">connecter</a> à tout moment.</p>');
   const cheap = has('moins cher', 'pas cher', 'meilleur prix', 'comparer', 'cheap');
-  let pool = matches.length ? matches : (catHit ? all.filter(p => p.category === catHit.id) : (cityHit ? all : []));
-  if (cityHit) pool = pool.filter(p => cityOf(p.location) === cityHit);
+  let pool = matches.length ? matches : (catHit ? all.filter(p => p.category === catHit.id) : []);
   if (pool.length) {
     const sorted = cheap ? pool.slice().sort((a, b) => a.price - b.price) : pool; const prices = pool.map(p => p.price);
-    return out(`<p>${cheap ? 'Du moins cher au plus cher, j\'ai' : "J'ai"} trouvé <b>${plural(pool.length, 'produit', 'produits')}</b>${catHit && !matches.length ? ` dans <b>${catHit.name}</b>` : ''}${cityHit ? ` vers <b>${esc(cityHit)}</b>` : ''} :</p>${aiProds(sorted.slice(0, 5))}
+    return out(`<p>${cheap ? 'Du moins cher au plus cher, j\'ai' : "J'ai"} trouvé <b>${plural(pool.length, 'produit', 'produits')}</b>${catHit && !matches.length ? ` dans <b>${catHit.name}</b>` : ''} :</p>${aiProds(sorted.slice(0, 5))}
       ${pool.length > 1 ? `<p class="small">Prix : de <b>${fcfa(Math.min(...prices))}</b> à <b>${fcfa(Math.max(...prices))}</b> (les unités diffèrent).</p>` : ''}`, ["J'ai un budget de 10 000 FCFA", 'Comment passer une commande ?']);
   }
   const popular = sortedForHome().slice(0, 4);
@@ -3649,19 +3697,6 @@ const Actions = {
   'notifs-read-all': () => { myNotifications(Auth.current()).forEach(n => { n.read = true; }); Store.save(); renderChrome(); },
   'open-notif': el => { const n = Store.data.notifications.find(x => x.id === el.dataset.id); if (!n) return; n.read = true; Store.save(); if (n.link) go(n.link); else renderChrome(); },
   logout: () => { Auth.logout(); UI.aiConv = null; UI.aiAttach = null; toast('Vous êtes déconnecté.'); go('#/'); },
-  'geo-fill': el => {
-    const fm = el.closest('form'); const st = fm.querySelector('.geo-status');
-    if (!navigator.geolocation) return toast("Votre appareil ne permet pas la localisation : écrivez l'adresse.", 'warn');
-    st.textContent = 'Recherche de votre position'; el.disabled = true;
-    const done = pos => {
-      const lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
-      fm.elements[el.dataset.lat].value = lat; fm.elements[el.dataset.lng].value = lng; el.disabled = false;
-      st.textContent = 'Position GPS enregistrée'; const box = fm.querySelector('.map-prev'); if (box) box.innerHTML = gmapEmbed(`${lat},${lng}`, 180);
-    };
-    const fail = err => { el.disabled = false; st.textContent = ''; toast(err && err.code === 1 ? "Autorisez la localisation dans le navigateur, ou écrivez l'adresse." : "Position introuvable : écrivez l'adresse.", 'warn'); };
-    /* GPS précis d'abord, puis position approximative si le GPS ne répond pas. */
-    navigator.geolocation.getCurrentPosition(done, err => err.code === 1 ? fail(err) : navigator.geolocation.getCurrentPosition(done, fail, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
-  },
   'resend-verify': async el => {
     const pv = UI.pendingVerify; if (!pv) return toast('Reconnectez-vous pour renvoyer le lien.', 'info');
     el.disabled = true; try { await FBAuth.sendVerify(pv.idToken); toast(`Email de vérification renvoyé à ${pv.email}.`); } catch (e) { toast(e.message, 'error'); } el.disabled = false;
@@ -3732,11 +3767,19 @@ const Actions = {
     const u = Auth.current(); const r = (Store.data.reviews || []).find(x => x.id === el.dataset.id); if (!u || !r || !(u.id === r.userId || u.role === 'admin')) return;
     Store.data.reviews = Store.data.reviews.filter(x => x.id !== r.id); Store.save(); toast('Commentaire supprimé.'); openProductModal(el.dataset.pid, false);
   },
-  'pay-confirm': el => {
-    const u = Auth.current(); const o = Store.order(el.dataset.id); if (!u || !o || !(u.id === o.producerId || u.role === 'admin')) return;
-    confirmModal({ title: 'Confirmer le paiement ?', text: `Confirmez seulement si vous avez bien reçu ${fcfa(o.total)} (vérifiez votre SMS ${(payOf(o.payment.method) || {}).short || ''}).`, confirm: 'Oui, paiement reçu', onConfirm: () => {
-      o.payment.status = 'confirmed'; o.payment.confirmedAt = Date.now(); notify(o.buyerId, 'Paiement confirmé', `${o.producerName} a confirmé la réception de ${fcfa(o.total)} (commande n°${shortId(o.id)}).`, '#/dashboard/orders', 'fa-circle-check');
-      Store.save(); toast('Paiement confirmé.'); render();
+  'order-payout': el => {
+    const u = Auth.current(); const o = Store.order(el.dataset.id); if (!u || !o || u.role !== 'admin') return;
+    confirmModal({ title: 'Vendeur payé ?', text: `Confirmez que vous avez payé ${fcfa(sellerNet(o))} à ${o.producerName} pour la commande n°${shortId(o.id)} (vente ${fcfa(o.total)} moins ${orderPct(o)} % de commission).`, confirm: 'Oui, vendeur payé', onConfirm: () => {
+      const res = Orders.setPayout(o.id, u); if (res.error) return toast(res.error, 'error'); toast('Paiement au vendeur enregistré.'); render();
+    } });
+  },
+  'payout-seller': el => {
+    const u = Auth.current(); if (!u || u.role !== 'admin') return;
+    const list = Store.data.orders.filter(o => o.producerId === el.dataset.id && o.status === 'delivered' && !(o.payout && o.payout.status === 'paid'));
+    if (!list.length) return toast('Rien à payer à ce vendeur.', 'info');
+    const total = list.reduce((s, o) => s + sellerNet(o), 0);
+    confirmModal({ title: 'Vendeur payé ?', text: `Confirmez que vous avez payé ${fcfa(total)} à ${list[0].producerName} (${plural(list.length, 'commande livrée', 'commandes livrées')}).`, confirm: 'Oui, vendeur payé', onConfirm: () => {
+      list.forEach(o => Orders.setPayout(o.id, u)); toast('Paiement au vendeur enregistré.'); render();
     } });
   },
   'pick-video': () => { UI.pickTarget = 'video'; const fp = $('#video-picker'); fp.value = ''; fp.click(); },
@@ -3770,6 +3813,7 @@ const Actions = {
     const u = Auth.current(); const s = el.dataset.status;
     const run = () => { const res = Orders.setStatus(el.dataset.id, s, u); if (res.error) return toast(res.error, 'error'); toast(`Commande n°${shortId(res.order.id)} : ${STATUS_META[s].label}.`); render(); };
     if (s === 'cancelled') confirmModal({ title: 'Annuler cette commande ?', text: 'La commande sera annulée et la quantité réservée remise en stock. Action irréversible.', confirm: 'Oui, annuler', danger: true, onConfirm: run });
+    else if (s === 'delivered') { const o = Store.order(el.dataset.id); confirmModal({ title: 'Commande livrée et payée ?', text: `Confirmez que le client a reçu ses produits et payé ${o ? fcfa(orderToPay(o)) : ''}.`, confirm: 'Oui, livrée et payée', onConfirm: run }); }
     else { closeModal(true); run(); }
   },
   'order-details': el => openOrderModal(el.dataset.id),
@@ -3917,8 +3961,8 @@ const Forms = {
   },
   async register(f) {
     const role = f.elements.role.value; const el = f.elements;
-    const rules = { name: [V.req('Entrez votre nom.'), V.len(2, 60)], email: [V.req('Entrez votre email.'), V.email, V.emailFree(null)], whatsapp: [role === 'producer' ? V.phone : V.phoneOpt], location: [V.req('Choisissez votre localisation.')], password: [V.req('Choisissez un mot de passe.'), V.len(8, 64)], password2: [V.req('Confirmez le mot de passe.'), V.same('password')], terms: [V.req('Vous devez accepter les conditions.')] };
-    if (role === 'producer') { rules.farmName = [V.req('Entrez le nom de votre ferme.'), V.len(2, 60)]; Object.assign(rules, shopRules(f)); }
+    const rules = { name: [V.req('Entrez votre nom.'), V.len(2, 60)], email: [V.req('Entrez votre email.'), V.email, V.emailFree(null)], whatsapp: [role === 'producer' ? V.phone : V.phoneOpt], password: [V.req('Choisissez un mot de passe.'), V.len(8, 64)], password2: [V.req('Confirmez le mot de passe.'), V.same('password')], terms: [V.req('Vous devez accepter les conditions.')] };
+    if (role === 'producer') { rules.farmName = [V.req('Entrez le nom de votre ferme.'), V.len(2, 60)]; Object.assign(rules, pickupRules()); }
     if (!await validate(f, rules)) return;
     let fbUser = null;
     if (FBAuth.on()) {
@@ -3927,9 +3971,9 @@ const Forms = {
       catch (e) { btn.disabled = false; return setError(e.code === 'WEAK_PASSWORD' ? el.password : el.email, e.message); }
       btn.disabled = false;
     }
-    const user = await Auth.createUser({ id: fbUser ? fbUser.localId : '', role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', location: el.location.value, farmName: role === 'producer' ? el.farmName.value.trim() : '' });
+    const user = await Auth.createUser({ id: fbUser ? fbUser.localId : '', role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', farmName: role === 'producer' ? el.farmName.value.trim() : '' });
     if (fbUser && Cloud.on()) Cloud.setTok(fbUser, false);
-    if (role === 'producer') { readShopFields(f, user); Store.save(); }
+    if (role === 'producer') { readPickupFields(f, user); Store.save(); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
     if (fbUser) {
@@ -3959,7 +4003,7 @@ const Forms = {
       }
       let ok = false; if (!created) { try { ok = await FBAuth.verified(s.idToken); } catch (e) { ok = false; } }
       const existing = Store.user(s.localId);
-      const admin = existing || await Auth.createUser({ id: s.localId, role: 'admin', name: el.name.value.trim(), email: em, password: pw, whatsapp: '', location: 'Douala' });
+      const admin = existing || await Auth.createUser({ id: s.localId, role: 'admin', name: el.name.value.trim(), email: em, password: pw, whatsapp: '' });
       admin.role = 'admin'; admin.status = 'active'; if (!admin.email) admin.email = em;
       Cloud.setTok(s, ok); Store.saveLocal();
       if (ok) {
@@ -3970,23 +4014,20 @@ const Forms = {
       let sent = true; try { await FBAuth.sendVerify(s.idToken); } catch (e) { sent = false; }
       forceCloseModal(); go('#/login'); setTimeout(() => openVerifyModal(em, sent), 150); return;
     }
-    const admin = await Auth.createUser({ role: 'admin', name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: '', location: 'Douala' });
+    const admin = await Auth.createUser({ role: 'admin', name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: '' });
     Store.data.mode = 'live'; Store.save(); Auth.setSession(admin.id); UI.aiConv = null;
     forceCloseModal(); toast(fromDemo ? 'Exemples supprimés. GreenFlow est en mode réel.' : 'GreenFlow est lancé ! Configurez vos coordonnées et l\'IA.');
     go('#/admin/settings');
   },
   async delivery(f) {
     const u = Auth.current(); if (!u) return go('#/login');
-    const p = Store.product(f.dataset.id); if (!p) return;
-    const pickup = !!f.dataset.pickup; const el = f.elements;
-    const rules = { qty: [V.int(1, Math.max(1, p.quantity))], phone: [V.req('Entrez votre téléphone.'), V.phone], note: [V.len(0, 400)] };
-    if (!pickup) rules.address = [v => !v && !el.geoLat.value ? 'Indiquez où livrer (ou partagez votre position).' : null, V.len(0, 200)];
+    const p = Store.product(f.dataset.id); if (!p) return; const el = f.elements;
+    const rules = { qty: [V.int(1, Math.max(1, p.quantity))], address: [V.req('Indiquez où livrer.'), V.len(5, 200)], phone: [V.req('Entrez votre téléphone.'), V.phone], note: [V.len(0, 300)] };
     if (!await validate(f, rules)) return;
-    const res = Orders.direct(u, p.id, Number(el.qty.value), pickup
-      ? { delivery: 'pickup', date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value }
-      : { delivery: 'delivery', address: el.address.value.trim() || 'Position GPS partagée', lat: el.geoLat.value, lng: el.geoLng.value, date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim(), payMethod: el.payMethod.value });
+    const res = Orders.direct(u, p.id, Number(el.qty.value), { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim() });
     if (res.error) return toast(res.error, 'error');
-    closeModal(true); toast(pickup ? 'Commande envoyée au producteur !' : 'Demande de livraison envoyée au producteur !'); go('#/dashboard/orders');
+    u.lastAddress = el.address.value.trim(); Store.save();
+    closeModal(true); toast(`Commande envoyée ! Vous paierez ${fcfa(orderToPay(res.order))} à la livraison.`); go('#/dashboard/orders');
   },
   async review(f) {
     const u = Auth.current(); if (!u) return go('#/login'); const p = Store.product(f.dataset.id); if (!p) return;
@@ -3996,13 +4037,6 @@ const Forms = {
     Store.data.reviews.push({ id: Store.newId('rv'), productId: p.id, userId: u.id, userName: Auth.displayName(u), rating: u.id === p.producerId ? 0 : rating, text: f.elements.text.value.trim(), at: Date.now() });
     if (u.id !== p.producerId) notify(p.producerId, 'Nouvel avis', `${u.name} a ${rating ? `noté ${rating}/5 ` : 'commenté '}« ${p.name} ».`, '', 'fa-comment');
     Store.save(); toast('Merci pour votre avis !'); openProductModal(p.id, false); requestAnimationFrame(() => { const r = $('#reviews'); if (r) r.scrollIntoView({ block: 'start' }); });
-  },
-  async 'pay-ref'(f) {
-    const u = Auth.current(); const o = Store.order(f.dataset.id); if (!u || !o || o.buyerId !== u.id) return;
-    if (!await validate(f, { ref: [V.req('Entrez la référence reçue par SMS.'), V.len(4, 40)] })) return;
-    o.payment = { ...o.payment, status: 'declared', ref: f.elements.ref.value.trim(), declaredAt: Date.now() };
-    notify(o.producerId, 'Paiement déclaré', `${o.buyerName} indique avoir payé ${fcfa(o.total)} par ${(payOf(o.payment.method) || {}).name} (réf. ${o.payment.ref}). Vérifiez et confirmez.`, '#/dashboard/orders', 'fa-mobile-screen');
-    Store.save(); toast('Merci ! Le producteur va confirmer la réception.'); render();
   },
   async 'sub-request'(f) {
     const u = Auth.current(); if (!u) return; const id = f.dataset.plan; const p = PLANS[id];
@@ -4030,23 +4064,24 @@ const Forms = {
     } else { f.reset(); toast('Message envoyé. Merci !'); }
   },
   async checkout(f) {
-    const u = Auth.current(); if (!u || u.role === 'admin') return toast('Connectez-vous avec un compte acheteur ou producteur pour commander.', 'error');
-    const rules = { phone: [V.req('Entrez un numéro de téléphone.'), V.phone], note: [V.len(0, 300)] };
-    if (f.elements.delivery.value === 'delivery') rules.address = [V.req('Indiquez où livrer.'), V.len(5, 200)];
+    const u = Auth.current(); if (!u || u.role === 'admin') return toast('Connectez-vous avec un compte client pour commander.', 'error');
+    const el = f.elements;
+    const rules = { address: [V.req('Indiquez où livrer.'), V.len(5, 200)], phone: [V.req('Entrez un numéro de téléphone.'), V.phone], note: [V.len(0, 300)] };
     if (!await validate(f, rules)) return;
-    const res = Orders.checkout(u, { delivery: f.elements.delivery.value, address: f.elements.delivery.value === 'delivery' ? f.elements.address.value.trim() : '', phone: normPhone(f.elements.phone.value), note: f.elements.note.value.trim(), payMethod: f.elements.payMethod.value });
+    const res = Orders.checkout(u, { address: el.address.value.trim(), date: el.date.value, phone: normPhone(el.phone.value), note: el.note.value.trim() });
     if (res.error) { toast(res.error, 'error'); render(); return; }
-    toast(res.orders.length > 1 ? `${res.orders.length} commandes envoyées aux producteurs !` : 'Commande envoyée au producteur !');
+    u.lastAddress = el.address.value.trim(); Store.save();
+    toast(`Commande envoyée ! Vous paierez ${fcfa(res.toPay)} à la livraison.`);
     go('#/dashboard/orders');
   },
   'producer-search'(f) { UI.producersQ = f.elements.q.value.trim(); render(); },
   'admin-user-search'(f) { UI.adminUserQ = f.elements.q.value.trim(); render(); },
   async product(f) {
     const u = Auth.current(); if (!u || u.role !== 'producer') return toast('Seuls les producteurs peuvent gérer des produits.', 'error');
-    if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], harvestedAt: [V.req('Indiquez la date de récolte.'), v => new Date(v + 'T12:00').getTime() > Date.now() + DAY ? 'La date ne peut pas être dans le futur.' : null], location: [V.req('Entrez la localisation.'), V.len(2, 60)], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
+    if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], harvestedAt: [V.req('Indiquez la date de récolte.'), v => new Date(v + 'T12:00').getTime() > Date.now() + DAY ? 'La date ne peut pas être dans le futur.' : null], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
     const el = f.elements; const images = (UI.formImages || []).slice(0, CONFIG.maxProductImages);
     if (!images.length) toast('Astuce : une annonce avec photo inspire beaucoup plus confiance.', 'info');
-    const data = { name: el.name.value.trim(), category: el.category.value, unit: el.unit.value, price: Number(el.price.value), quantity: Number(el.quantity.value), location: el.location.value.trim(), description: el.description.value.trim(), images, image: images[0] || '', harvestedAt: Math.min(Date.now(), new Date(el.harvestedAt.value + 'T08:00').getTime()), storage: el.storage.value, quality: UI.formQuality || null };
+    const data = { name: el.name.value.trim(), category: el.category.value, unit: el.unit.value, price: Number(el.price.value), quantity: Number(el.quantity.value), description: el.description.value.trim(), images, image: images[0] || '', harvestedAt: Math.min(Date.now(), new Date(el.harvestedAt.value + 'T08:00').getTime()), storage: el.storage.value, quality: UI.formQuality || null };
     const id = f.dataset.id;
     if (id) {
       const p = Store.product(id); if (!p || p.producerId !== u.id) return toast('Produit introuvable.', 'error');
@@ -4063,12 +4098,12 @@ const Forms = {
   },
   async profile(f) {
     const u = Auth.current(); if (!u) return; const isProd = u.role === 'producer';
-    const rules = { name: [V.req(), V.len(2, 60)], email: [V.req(), V.email, V.emailFree(u.id)], whatsapp: [isProd ? V.phone : V.phoneOpt], location: [V.req(), V.len(2, 60)] };
-    if (isProd) { rules.farmName = [V.req(), V.len(2, 60)]; rules.bio = [V.len(0, 600)]; rules.momo = [V.phoneOpt]; rules.om = [V.phoneOpt]; Object.assign(rules, shopRules(f)); }
+    const rules = { name: [V.req(), V.len(2, 60)], email: [V.req(), V.email, V.emailFree(u.id)], whatsapp: [isProd ? V.phone : V.phoneOpt] };
+    if (isProd) { rules.farmName = [V.req(), V.len(2, 60)]; rules.bio = [V.len(0, 600)]; rules.momo = [V.phoneOpt]; rules.om = [V.phoneOpt]; Object.assign(rules, pickupRules()); }
     if (!await validate(f, rules)) return;
     const el = f.elements;
-    u.name = el.name.value.trim(); u.email = el.email.value.trim().toLowerCase(); u.whatsapp = normPhone(el.whatsapp.value) || ''; u.phone = u.whatsapp; u.location = el.location.value.trim();
-    if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); u.momo = normPhone(el.momo.value) || ''; u.om = normPhone(el.om.value) || ''; readShopFields(f, u); if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['completed', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
+    u.name = el.name.value.trim(); u.email = el.email.value.trim().toLowerCase(); u.whatsapp = normPhone(el.whatsapp.value) || ''; u.phone = u.whatsapp;
+    if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); u.momo = normPhone(el.momo.value) || ''; u.om = normPhone(el.om.value) || ''; readPickupFields(f, u); if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['delivered', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
     Store.save(); toast('Profil enregistré.'); render();
   },
   async forgot(f) {
@@ -4121,11 +4156,19 @@ const Forms = {
   },
   async 'become-producer'(f) {
     const u = Auth.current(); if (!u || u.role !== 'buyer') return;
-    if (!await validate(f, { farmName: [V.req(), V.len(2, 60)], whatsapp: [V.phone] })) return;
-    u.role = 'producer'; u.farmName = f.elements.farmName.value.trim(); u.whatsapp = normPhone(f.elements.whatsapp.value); u.phone = u.whatsapp; u.bio = u.bio || '';
+    if (!await validate(f, Object.assign({ farmName: [V.req(), V.len(2, 60)], whatsapp: [V.phone] }, pickupRules()))) return;
+    u.role = 'producer'; u.farmName = f.elements.farmName.value.trim(); u.whatsapp = normPhone(f.elements.whatsapp.value); u.phone = u.whatsapp; u.bio = u.bio || ''; readPickupFields(f, u);
     Store.data.carts[u.id] = []; Store.save();
     notifyAdmins('Nouveau producteur', `${u.name} vend maintenant sous le nom ${u.farmName}.`, '#/admin/users', 'fa-tractor');
-    toast('Compte producteur activé ! Dites-nous si vous avez une boutique et si vous livrez.'); go('#/dashboard/profile');
+    toast('Compte vendeur activé ! Publiez votre premier produit.'); go('#/dashboard/product-form');
+  },
+  async 'commerce-settings'(f) {
+    const u = Auth.current(); if (!u || u.role !== 'admin') return;
+    const num = (a, b) => v => { const n = Number(v); return v === '' || !isFinite(n) || n < a || n > b ? `Entre ${a} et ${b}.` : null; };
+    if (!await validate(f, { commissionPct: [num(0, 90)], deliveryFee: [num(0, 100000)], freeFrom: [num(0, 10000000)], minOrder: [num(0, 10000000)], zone: [V.len(0, 60)] })) return;
+    const el = f.elements;
+    Store.data.settings.commerce = { commissionPct: Number(el.commissionPct.value), deliveryFee: Math.round(Number(el.deliveryFee.value)), freeFrom: Math.round(Number(el.freeFrom.value)), minOrder: Math.round(Number(el.minOrder.value)), zone: el.zone.value.trim() || 'Douala' };
+    Store.save(); toast('Commission et livraison enregistrées.'); render();
   },
   async 'admin-settings'(f) {
     const socials = ['facebook', 'instagram', 'linkedin', 'tiktok'];
@@ -4167,7 +4210,7 @@ const debouncedMarket = debounce(() => refreshMarket(), 220);
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.market) { UI.market[t.dataset.market] = t.value; UI.market.page = 1; if (t.dataset.market === 'q' || t.dataset.market === 'maxPrice') debouncedMarket(); else refreshMarket(); return; }
-  if (t.id === 'dl-qty') { const p = Store.product(t.form.dataset.id); const tt = $('#dl-total'); if (p && tt) tt.textContent = fcfa(p.price * clampInt(t.value, 1, Math.max(1, p.quantity))); return; }
+  if (t.id === 'dl-qty') { const p = Store.product(t.form.dataset.id); const r = $('#dl-recap'); if (p && r) r.outerHTML = payRecapHtml(p.price * clampInt(t.value, 1, Math.max(1, p.quantity)), 'dl-recap'); return; }
   if (t.id === 'ai-input') { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
 });
 document.addEventListener('change', e => {
@@ -4176,16 +4219,8 @@ document.addEventListener('change', e => {
   if (t.id === 'file-picker') { const target = UI.pickTarget; UI.pickTarget = null; if (t.files && t.files.length) handleFiles(t.files, target); return; }
   if (t.dataset.market) return;
   if (t.dataset.cartQty) { Cart.setQty(t.dataset.cartQty, t.value); render(); return; }
-  if (t.dataset.change === 'order-transport') {
-    const u = Auth.current(); const o = Store.order(t.dataset.id); if (!u || !o || o.producerId !== u.id) return;
-    o.transport = t.value; o.updatedAt = Date.now(); const dm = deliveryOf(t.value);
-    if (dm) notify(o.buyerId, 'Moyen de livraison choisi', `Votre commande n°${shortId(o.id)} sera livrée par ${dm.name.toLowerCase()}.`, '#/dashboard/orders', dm.icon);
-    Store.save(); toast(dm ? `Livraison par ${dm.name.toLowerCase()} : l'acheteur est prévenu.` : 'Moyen de livraison retiré.'); return;
-  }
   if (t.dataset.change === 'yn-toggle') { const fm = t.form; $$(`[data-show-if="${t.name}"]`, fm).forEach(x => x.classList.toggle('hidden', t.value !== 'yes')); return; }
-  if (t.dataset.change === 'map-prev') { const fm = t.form; const box = fm && fm.querySelector('.map-prev'); if (box) box.innerHTML = gmapEmbed(placeQ(t.value, fm.elements.shopLat.value, fm.elements.shopLng.value), 180); return; }
   if (t.dataset.change === 'role-change') { const prod = t.value === 'producer'; $$('.producer-only').forEach(x => x.classList.toggle('hidden', !prod)); return; }
-  if (t.dataset.change === 'delivery-change') { $('#addr-field').classList.toggle('hidden', t.value !== 'delivery'); return; }
   if (t.dataset.change === 'ai-mode') { $$('.ai-opt').forEach(x => { x.hidden = x.dataset.for === 'ai' ? t.value === 'local' : x.dataset.for !== t.value; }); return; }
   if (t.dataset.change === 'toggle-product-status') {
     const p = Store.product(t.dataset.id); const u = Auth.current(); if (!p || !u || p.producerId !== u.id) return;
