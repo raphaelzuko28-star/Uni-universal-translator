@@ -2949,7 +2949,7 @@ function productForm(user, editId) {
       <div class="field full"><label for="pf-desc">Description <span class="req">*</span></label><textarea id="pf-desc" name="description" maxlength="800" placeholder="Variété, fraîcheur, conditionnement (10 caractères min.)">${esc(v.description)}</textarea></div>
     </div></div>
     <div class="card card-pad">
-      <div class="label mb-1">Photos du produit</div>
+      <div class="label mb-1">Photos du produit <span class="req">*</span> <span class="xs muted" style="font-weight:500">— au moins une vraie photo, prise avec votre téléphone</span></div>
       <div class="uploader" id="uploader">${uploaderHtml()}</div>
       <p class="help mt-1 mb-2 xs muted">Prenez une photo ou choisissez-la dans la galerie (JPEG, PNG, WebP). Elles sont compressées automatiquement. La première photo est la photo principale.</p>
       <div class="field"><label for="pf-imgurl">Ou ajouter une photo depuis un lien</label><div class="row" style="flex-wrap:nowrap"><input id="pf-imgurl" type="url" placeholder="https://"><button type="button" class="btn btn-outline" data-action="img-add-url">Ajouter</button></div></div>
@@ -4192,7 +4192,7 @@ const Forms = {
     const u = Auth.current(); if (!u || u.role !== 'producer') return toast('Seuls les producteurs peuvent gérer des produits.', 'error');
     if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], harvestedAt: [V.req('Indiquez la date de récolte.'), v => new Date(v + 'T12:00').getTime() > Date.now() + DAY ? 'La date ne peut pas être dans le futur.' : null], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
     const el = f.elements; const images = (UI.formImages || []).slice(0, CONFIG.maxProductImages);
-    if (!images.length) toast('Astuce : une annonce avec photo inspire beaucoup plus confiance.', 'info');
+    if (!images.length) { toast('Ajoutez au moins une vraie photo de votre produit (touchez « Ajouter des photos » : appareil photo ou galerie).', 'error'); const b = f.querySelector('[data-action="pick-images"]'); if (b) b.scrollIntoView({ block: 'center' }); return; }
     const data = { name: el.name.value.trim(), category: el.category.value, unit: el.unit.value, price: Number(el.price.value), quantity: Number(el.quantity.value), description: el.description.value.trim(), images, image: images[0] || '', harvestedAt: Math.min(Date.now(), new Date(el.harvestedAt.value + 'T08:00').getTime()), storage: el.storage.value, quality: UI.formQuality || null };
     const id = f.dataset.id;
     if (id) {
