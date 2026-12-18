@@ -1370,7 +1370,7 @@ const ILLU = {
 const ILLU_URI = {};
 /* Photos en ligne (Unsplash, libres de droits) : illustrent les catégories. Elles ne montrent jamais le produit réel d'un vendeur
    et sont marquées « Photo d'illustration ». Si elles ne chargent pas (pas d'internet), le dessin intégré s'affiche. */
-const ONLINE_PHOTO = { fruits: '1571771894821-ce9b6c11b08e', legumes: '1546094096-0df4bcaaa337', cereales: '1551754655-cd27e38d2076', tubercules: '1518977676601-b53f82aba655', elevage: '1524024973431-2ad916746881', volaille: '1548550023-2bdb3c5beed7', poisson: '1544943910-4c1dc44aab44', transformes: '1474979266404-7eaacbcd87c5', basket: '1542838132-92c53300491e', field: '1464226184884-fa280b87c399', farm: '1500651230702-0e2d8a49d4ad' };
+const ONLINE_PHOTO = { fruits: '1571771894821-ce9b6c11b08e', legumes: '1546094096-0df4bcaaa337', cereales: '1551754655-cd27e38d2076', tubercules: '1518977676601-b53f82aba655', elevage: '1524024973431-2ad916746881', volaille: '1548550023-2bdb3c5beed7', poisson: '1498654200943-1088dd4438ae', transformes: '1474979266404-7eaacbcd87c5', basket: '1542838132-92c53300491e', field: '1464226184884-fa280b87c399', farm: '1500651230702-0e2d8a49d4ad' };
 function onlinePhoto(key, w = 800) { const id = ONLINE_PHOTO[key]; return id ? `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70` : ''; }
 /* Petite image ronde (filtres, badges) : photo en ligne, dessin en secours. */
 function pic(key, alt = '', cls = '') {
@@ -1606,7 +1606,7 @@ const FBAuth = {
 const CLOUD_CONFIG = { apiKey: 'AIzaSyDX8Ov8utmdftAR0D2dT4eAYNcpsHcEjxA', projectId: 'greenflow-c9a6c' }; // GF-CLOUD-CONFIG
 const SITE_EMAIL = 'greenflow3029@gmail.com';
 /* Toucher « Contact » ouvre l'application mail du téléphone, adressée à GreenFlow. */
-function contactMailto(subject = 'Contact GreenFlow') { return 'mailto:' + SITE_EMAIL + '?subject=' + encodeURIComponent(subject); } // email public affiché sur la page Contact (vide = aucun email affiché)
+function contactMailto(subject = 'Message pour GreenFlow') { return 'mailto:' + SITE_EMAIL + '?subject=' + encodeURIComponent(subject); } // email public affiché sur la page Contact (vide = aucun email affiché)
 
 const FIRESTORE_RULES = `rules_version = '2';
 service cloud.firestore {
@@ -2500,7 +2500,7 @@ function renderFooter() {
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
-        <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
+        <li><a href="${contactMailto()}" target="_blank" rel="noopener"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine.</span></div>
   </div>`;
@@ -2808,7 +2808,7 @@ function lpCta(u) {
     : u.role === 'producer' ? '<a href="#/dashboard/product-form" class="lp-btn lp-btn-line">Publier un produit<i class="fa-solid fa-plus"></i></a>'
     : '<a href="#/admin/orders" class="lp-btn lp-btn-line">Commandes<i class="fa-solid fa-receipt"></i></a>');
 }
-function lpPh(key, w, cls = '') { const s = onlinePhoto(key, w); return s ? `<img class="${cls}" src="${s}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : ''; }
+function lpPh(key, w, cls = '', eager) { const s = onlinePhoto(key, w); return s ? `<img class="${cls}" src="${s}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} onerror="this.style.visibility='hidden'">` : ''; }
 function landingTop() {
   const u = Auth.current(), cm = commerce(), z = esc(cm.zone || 'Douala'), pubs = Store.publicProducts(), n = pubs.length, latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   return `<section class="lp-hero"><div class="container lp-hero-grid">
@@ -2823,7 +2823,7 @@ function landingTop() {
       </div>
     </div>
     <div class="lp-photo rv">
-      <div class="lp-photo-frame">${lpPh('basket', 1200, 'kb')}</div>
+      <div class="lp-photo-frame">${lpPh('basket', 1200, 'kb', true)}</div>
       <div class="lp-glass lp-g1"><span class="ic"><i class="fa-solid fa-tractor"></i></span><span><b>Direct des champs des villages</b><small>Moins cher qu'au marché</small></span></div>
       <div class="lp-glass lp-g2"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span>${n ? `<b>${plural(n, 'produit disponible', 'produits disponibles')}</b><small>Dernier ajout : ${esc(latest.name)}</small>` : '<b>Paiement à la livraison</b><small>En espèces, au livreur GreenFlow</small>'}</span></div>
       <div class="lp-glass lp-g3"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>Livré chez vous</b><small>${deliveryText().split(',')[0].replace(/^Livraison /, '')}</small></span></div>
@@ -2992,9 +2992,9 @@ function viewContact() {
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad contact-mail"><h2 class="card-title">Écrivez-nous</h2>
       <p class="muted">Une question, une grosse commande, un partenariat ? Envoyez-nous un email : l'équipe GreenFlow vous répond rapidement.</p>
-      <a class="btn btn-primary btn-block btn-lg" href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Envoyer un email à GreenFlow</a>
+      <a class="btn btn-primary btn-block btn-lg" href="${contactMailto()}" target="_blank" rel="noopener"><i class="fa-solid fa-envelope"></i>Envoyer un email à GreenFlow</a>
       ${normPhone(c.whatsapp) ? `<a class="btn btn-outline btn-block mt-1" target="_blank" rel="noopener" href="${waLink(normPhone(c.whatsapp), 'Bonjour GreenFlow, ')}"><i class="fa-solid fa-comment-dots"></i>Écrire sur WhatsApp</a>` : ''}
-      <p class="xs muted mt-2 mb-0">Le bouton ouvre votre application email avec notre adresse déjà remplie.</p></div>
+      <p class="xs muted mt-2 mb-0">Le bouton ouvre votre application email (Gmail…) avec notre adresse déjà remplie : vous écrivez seulement votre message.</p></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
       ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-solid ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
     </div>
