@@ -724,6 +724,38 @@ pre.code{max-width:100%;white-space:pre}
 .basket-item{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:inherit}
 .basket-item .thumb{width:48px;height:48px;border-radius:10px;overflow:hidden;flex:none}.basket-item .thumb img{width:100%;height:100%;object-fit:cover}
 .basket-admin{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px}
+.hero-slider{position:relative;height:min(80vh,640px);min-height:480px;overflow:hidden;background:linear-gradient(135deg,#064E3B,#022C22)}
+.hs-slide{position:absolute;inset:0;opacity:0;transition:opacity .9s ease;pointer-events:none}
+.hs-slide.on{opacity:1;z-index:1;pointer-events:auto}
+.hs-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.07);transition:transform 7s ease}
+.hs-slide.on img{transform:scale(1)}
+.hs-slide::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(2,44,34,.88) 0%,rgba(2,44,34,.6) 45%,rgba(2,44,34,.12) 100%)}
+.hs-wrap{position:relative;z-index:2;height:100%;display:flex;align-items:center}
+.hs-content{max-width:620px;color:#fff;padding:40px 0 60px}
+.hs-kicker{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700;margin-bottom:18px;color:#fff}
+.hs-title{color:#fff;font-size:clamp(32px,5.2vw,58px);font-weight:800;line-height:1.06;letter-spacing:-.03em;margin:0 0 16px}
+.hs-content p{color:rgba(255,255,255,.92);font-size:clamp(16px,2vw,19px);line-height:1.55;margin:0 0 26px;max-width:540px}
+.hs-actions{display:flex;gap:12px;flex-wrap:wrap}
+.hs-actions .btn-google{margin:0}
+.btn-white-outline{background:rgba(255,255,255,.06);color:#fff;border:2px solid rgba(255,255,255,.85)}.btn-white-outline:hover{background:rgba(255,255,255,.16);color:#fff}
+.hs-dots{position:absolute;z-index:3;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.hs-dots button{width:10px;height:10px;border-radius:99px;border:0;background:rgba(255,255,255,.5);padding:0;cursor:pointer;transition:width .3s,background .3s}
+.hs-dots button.on{width:30px;background:#fff}
+.hs-credit{position:absolute;z-index:3;right:12px;bottom:10px;font-size:11px;color:rgba(255,255,255,.7)}
+.trust-band{background:#fff;border-bottom:1px solid var(--border)}
+.trust-band-in{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:center;padding:16px 0;font-weight:600;font-size:14px;color:var(--text)}
+.trust-band-in i{color:var(--primary);margin-right:8px}
+.auth-photo{position:relative;height:150px;border-radius:16px;overflow:hidden;margin-bottom:18px;background:linear-gradient(135deg,#065F46,#022C22)}
+.auth-photo img{width:100%;height:100%;object-fit:cover}
+.auth-photo span{position:absolute;right:8px;bottom:6px;font-size:10px;color:rgba(255,255,255,.85);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.img-fallback .nf{font-size:14px;font-weight:700;color:var(--secondary);text-align:center;padding:8px;line-height:1.2}
+@media (max-width:900px){
+  .hero-slider{height:auto;min-height:600px}
+  .hs-slide::before{background:linear-gradient(180deg,rgba(2,44,34,.35) 0%,rgba(2,44,34,.75) 45%,rgba(2,44,34,.92) 100%)}
+  .hs-wrap{align-items:flex-end}
+  .hs-content{padding:120px 0 64px}
+  .hs-actions .btn{flex:1 1 100%}
+}
 .pay-recap{margin-top:12px;padding:12px 14px;border-radius:14px;background:#F0FDF4;border:1px solid #BBF7D0}
 .pay-list{display:grid;gap:8px}
 .pay-logo{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:7px;color:#111;font-weight:900;font-size:11.5px;letter-spacing:.02em}
@@ -1198,25 +1230,27 @@ function onlinePhoto(key, w = 800) { const id = ONLINE_PHOTO[key]; return id ? `
 /* Petite image ronde (filtres, badges) : photo en ligne, dessin en secours. */
 function pic(key, alt = '', cls = '') {
   const op = onlinePhoto(key, 120);
-  if (!op) return illuImg(key, alt, cls);
-  return `<img class="illu photo-ic ${cls}" src="${op}" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'} loading="lazy" onerror="this.onerror=null;this.classList.remove('photo-ic');this.src=illu('${key}')">`;
+  if (!op) return '';
+  return `<img class="illu photo-ic ${cls}" src="${op}" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'} loading="lazy" onerror="this.remove()">`;
 }
 function illu(key) { const k = ILLU[key] ? key : 'leaf'; return ILLU_URI[k] || (ILLU_URI[k] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + ILLU[k] + '</svg>')); }
 function illuImg(key, alt = '', cls = '') { return `<img class="illu ${cls}" src="${illu(key)}" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'}>`; }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+/* Pas de dessin : si aucune photo, un simple fond vert avec le nom. */
+function noPhoto(alt, cls = '') { return `<div class="img-fallback ${cls}" role="img" aria-label="${esc(alt)}"><span class="nf">${esc(String(alt || '').slice(0, 40))}</span></div>`; }
 function img(src, alt, emoji, cls = '') {
   if (src && String(src).startsWith('idb:')) return `<img src="${BLANK}" data-idb="${esc(src)}" alt="${esc(alt)}" class="${cls}" data-ill="${esc(emoji || 'leaf')}">`;
   const url = safeUrl(src);
   if (!url) {
     const op = onlinePhoto(emoji);
     if (op) return `<img src="${op}" alt="${esc(alt)} (photo d'illustration)" loading="lazy" class="${cls} illus" data-ill="${esc(emoji)}" onerror="imgFallback(this)">`;
-    return `<div class="img-fallback ${cls}" role="img" aria-label="${esc(alt)}">${illuImg(emoji || 'leaf')}</div>`;
+    return noPhoto(alt, cls);
   }
   return `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy" class="${cls}" data-ill="${esc(emoji || 'leaf')}" onerror="imgFallback(this)">`;
 }
 window.imgFallback = function (el) {
   const d = document.createElement('div'); d.className = 'img-fallback ' + (el.className || '').replace(/\billus\b/, '');
-  d.setAttribute('role', 'img'); d.setAttribute('aria-label', el.alt || 'image'); d.innerHTML = illuImg(el.dataset.ill || 'leaf'); el.replaceWith(d);
+  d.setAttribute('role', 'img'); d.setAttribute('aria-label', el.alt || 'image'); d.innerHTML = `<span class="nf">${esc(String(el.alt || '').replace(/\s*\(photo d'illustration\)$/, '').slice(0, 40))}</span>`; el.replaceWith(d);
 };
 async function hydrateImages(root = document) {
   for (const el of $$('img[data-idb]', root)) {
@@ -1924,6 +1958,14 @@ const Auth = {
       try { await Cloud.pull(); } catch (e) { if (e.code !== 'NETWORK') { Cloud.clearTok(); return { error: 'Base de données indisponible : ' + e.message }; } }
     }
     let u = Store.user(res.localId) || (!Cloud.on() ? local : null); let isNew = false;
+    const install = Store.data.mode === 'new' && em === SITE_EMAIL.toLowerCase() && !Store.data.users.some(x => x.role === 'admin' && x.id !== res.localId);
+    if (install) {
+      if (!u) { const rnd = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join(''); u = await this.createUser({ id: res.localId, role: 'admin', name: (res.displayName || 'GreenFlow').slice(0, 60), email: em, password: rnd, whatsapp: '', location: '' }); }
+      u.role = 'admin'; u.status = 'active'; u.fbUid = res.localId; u.fbVerified = true; u.google = true;
+      this.setSession(u.id); Store.save();
+      if (Cloud.on()) { try { await Cloud.push(); await Cloud.pull(); } catch (e) { /* réessai automatique */ } } else { Store.data.mode = 'live'; Store.save(); }
+      return { user: Store.user(u.id) || u, isNew: true, admin: true };
+    }
     if (!u) {
       const rnd = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
       u = await this.createUser({ id: res.localId, role: 'buyer', name: (res.displayName || em.split('@')[0]).slice(0, 60), email: em, password: rnd, whatsapp: '', location: '' }); isNew = true;
@@ -2352,25 +2394,10 @@ function viewHome() {
   const producers = Store.producers().map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => b.s.views - a.s.views).slice(0, 4);
   const latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   return `
-  <section class="hero textured">
-    <div class="container hero-grid">
-      <div>
-        <span class="eyebrow"><i class="fa-solid fa-location-dot"></i> Douala, Cameroun · Marketplace agricole</span>
-        <h1>Du champ à votre porte. <span>Livré par GreenFlow.</span></h1>
-        <p class="lead">Commandez les produits frais des agriculteurs, éleveurs et pêcheurs du Cameroun. GreenFlow les récupère chez le vendeur et vous les livre à Douala. Vous payez à la livraison, après avoir vu vos produits.</p>
-        <div class="row">
-          <a href="#/market" class="btn btn-primary btn-lg"><i class="fa-solid fa-store"></i>Explorer la marketplace</a>
-          <button class="btn btn-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir producteur</button>
-        </div>
-        <div class="trust"><span><i class="fa-solid fa-circle-check"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow</span><span><i class="fa-solid fa-coins"></i>Paiement à la livraison</span><span><i class="fa-solid fa-coins"></i>Prix en FCFA</span></div>
-      </div>
-      <div class="hero-visual">
-        <div class="hero-img">${heroVisual()}</div>
-        <div class="float-card a"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${plural(pubs.length, 'produit disponible', 'produits disponibles')}</b><span class="muted">${latest ? 'Dernier ajout : ' + esc(latest.name) : 'Soyez le premier producteur'}</span></span></div>
-        <div class="float-card b"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>Paiement à la livraison</b><span class="muted">${deliveryText()}</span></span></div>
-      </div>
-    </div>
-  </section>
+  ${heroSliderHtml()}
+  <section class="trust-band"><div class="container trust-band-in">
+    <span><i class="fa-solid fa-tractor"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow à ${esc(commerce().zone || 'Douala')}</span><span><i class="fa-solid fa-coins"></i>Paiement à la livraison</span>${commerce().freeFrom > 0 ? `<span><i class="fa-solid fa-circle-check"></i>Livraison offerte dès ${fcfa(commerce().freeFrom)}</span>` : ''}
+  </div></section>
 
   <section class="section tight">
     <div class="container">
@@ -2679,8 +2706,30 @@ function openReportModal(id) {
 }
 
 /* Visuel d'accueil : les vraies photos publiées par les producteurs, sinon les catégories (pas de photo de banque d'images). */
+/* Diaporama d'accueil : vraies photos en ligne + message + boutons. */
+const HERO_SLIDES = [
+  { photo: 'basket', kicker: 'Douala, Cameroun', title: 'Produits frais du Cameroun, livrés chez vous', text: "Fruits, légumes, poisson, viande, céréales : commandez en ligne, GreenFlow récupère chez le producteur et vous livre." },
+  { photo: 'farm', kicker: 'Producteurs', title: 'Vous cultivez, élevez ou pêchez ? Vendez avec GreenFlow', text: "Publiez vos produits avec votre téléphone. Nous trouvons les clients, venons chercher chez vous et livrons. Inscription gratuite." },
+  { photo: 'legumes', kicker: 'Sans risque', title: 'Vous payez à la livraison', text: "Vous voyez vos produits avant de payer, en espèces, au livreur GreenFlow." }
+];
+function heroSliderHtml() {
+  const u = Auth.current(), i = (UI.heroIdx || 0) % HERO_SLIDES.length;
+  const actions = !u ? `<button class="btn btn-google btn-lg" data-action="google-login">${GOOGLE_SVG}Se connecter avec Google</button><button class="btn btn-white-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir vendeur</button>`
+    : `<a href="#/market" class="btn btn-primary btn-lg"><i class="fa-solid fa-store"></i>Voir les produits</a>${u.role === 'buyer' ? '<button class="btn btn-white-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir vendeur</button>' : u.role === 'producer' ? '<a href="#/dashboard/product-form" class="btn btn-white-outline btn-lg"><i class="fa-solid fa-plus"></i>Publier un produit</a>' : '<a href="#/admin/orders" class="btn btn-white-outline btn-lg"><i class="fa-solid fa-receipt"></i>Commandes</a>'}`;
+  return `<section class="hero-slider" aria-roledescription="carrousel" aria-label="GreenFlow en bref">
+    ${HERO_SLIDES.map((s, k) => `<div class="hs-slide ${k === i ? 'on' : ''}" aria-hidden="${k !== i}"><img src="${onlinePhoto(s.photo, 1600)}" alt="" loading="${k ? 'lazy' : 'eager'}" onerror="this.remove()">
+      <div class="container hs-wrap"><div class="hs-content"><span class="hs-kicker"><i class="fa-solid fa-location-dot"></i>${esc(s.kicker)}</span><h${k ? 2 : 1} class="hs-title">${esc(s.title)}</h${k ? 2 : 1}><p>${esc(s.text)}</p><div class="hs-actions">${actions}</div></div></div></div>`).join('')}
+    <div class="hs-dots" role="tablist">${HERO_SLIDES.map((s, k) => `<button class="${k === i ? 'on' : ''}" data-action="hero-go" data-i="${k}" aria-label="Diapositive ${k + 1}"></button>`).join('')}</div>
+    <span class="hs-credit">Photos d'illustration</span>
+  </section>`;
+}
+function heroShow(i) {
+  const s = $$('.hero-slider .hs-slide'); if (!s.length) return; UI.heroIdx = (i + s.length) % s.length;
+  s.forEach((el, k) => { el.classList.toggle('on', k === UI.heroIdx); el.setAttribute('aria-hidden', k !== UI.heroIdx); });
+  $$('.hero-slider .hs-dots button').forEach((b, k) => b.classList.toggle('on', k === UI.heroIdx));
+}
+const GOOGLE_SVG = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 function photoMosaic() { return `<div class="photo-mosaic" role="img" aria-label="Produits agricoles (photos d'illustration)">${['legumes', 'fruits', 'poisson', 'tubercules'].map(k => `<a href="#/market?cat=${k}">${img('', catOf(k).name, k)}</a>`).join('')}<span class="illus-tag">Photos d'illustration</span></div>`; }
-function emojiMosaic() { return `<div class="emoji-mosaic" role="img" aria-label="Catégories de produits">${CATEGORIES.map(c => `<span>${illuImg(c.id)}</span>`).join('')}<span>${illuImg('basket')}</span></div>`; }
 function heroVisual() {
   const ph = Store.publicProducts().map(p => ({ p, src: cover(p) })).filter(x => x.src).slice(0, 4);
   if (ph.length >= 4) return `<div class="photo-mosaic">${ph.map(x => `<a href="#/market?p=${x.p.id}">${img(x.src, x.p.name, catOf(x.p.category).id)}</a>`).join('')}</div>`;
@@ -2699,11 +2748,14 @@ function openAdminSetup(fromDemo) {
   openModal(`${modalHead(fromDemo ? 'Passer en mode réel' : 'Créer le compte administrateur', !!fromDemo)}
   <form class="modal-body" data-form="admin-setup" data-from-demo="${fromDemo ? 1 : ''}" ${fromDemo ? '' : 'data-locked'} novalidate>
     ${fromDemo ? '<div class="notice mb-2"><i class="fa-solid fa-triangle-exclamation"></i><p>Toutes les données d\'exemple (comptes, produits, commandes) seront supprimées. Les vrais comptes et annonces créés sont conservés. Créez votre compte administrateur réel :</p></div>' : '<p class="muted small">Ce compte gère les utilisateurs, la modération et les réglages (dont l\'IA).</p>'}
+    ${fromDemo ? '' : `<p class="small">Connectez-vous avec le compte Google de GreenFlow (<b>${esc(SITE_EMAIL)}</b>) : il devient l'administrateur.</p>
+    <button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login">${GOOGLE_SVG}Continuer avec Google</button>
+    <details class="mt-2"><summary class="small muted">Autre méthode : email et mot de passe</summary><div class="mt-1">`}
     <div class="field"><label for="as-name">Nom complet <span class="req">*</span></label><input id="as-name" name="name" maxlength="60" autocomplete="name"></div>
     <div class="field"><label for="as-email">Email <span class="req">*</span></label><input id="as-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     ${pwField('as-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
     ${pwField('as-pw2', 'password2', 'Confirmer le mot de passe', 'new-password')}
-    <button class="btn btn-primary btn-block btn-lg" type="submit">${fromDemo ? 'Supprimer les exemples et continuer' : 'Créer et lancer GreenFlow'}</button>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">${fromDemo ? 'Supprimer les exemples et continuer' : 'Créer et lancer GreenFlow'}</button>${fromDemo ? '' : '</div></details>'}
     ${fromDemo ? '' : '<button type="button" class="btn btn-ghost btn-block mt-1" data-action="onb-back">Retour</button>'}
   </form>`, { label: 'Administrateur', locked: !fromDemo });
 }
@@ -2806,14 +2858,24 @@ function viewContact() {
 
 /* ---------- CONNEXION / INSCRIPTION ---------- */
 function authSide(title, text) {
-  return `<aside class="auth-side"><div style="margin-bottom:40px">${brandHtml(false)}</div><h2>${title}</h2><p style="max-width:420px">${text}</p>
+  return `<aside class="auth-side" style="background-image:linear-gradient(160deg,rgba(6,78,59,.88),rgba(2,44,34,.92)),url('${onlinePhoto('field', 1200)}');background-size:cover;background-position:center"><div style="margin-bottom:40px">${brandHtml(false)}</div><h2>${title}</h2><p style="max-width:420px">${text}</p>
     <ul style="list-style:none;padding:0;display:grid;gap:12px;margin-top:20px"><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Relation directe producteur–acheteur</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Commandes suivies de bout en bout</li><li><i class="fa-solid fa-circle-check" style="color:var(--light)"></i>&nbsp; Livraison par GreenFlow · paiement à la livraison</li></ul></aside>`;
 }
 function pwField(id, name, label, auto) {
   return `<div class="field"><label for="${id}">${label} <span class="req">*</span></label><div class="pw-wrap"><input id="${id}" name="${name}" type="password" autocomplete="${auto}">
     <button type="button" class="pw-toggle" data-action="toggle-pw" data-target="${id}" aria-label="Afficher le mot de passe"><i class="fa-regular fa-eye"></i></button></div></div>`;
 }
-function viewLogin() {
+function viewLogin(r) {
+  if (r && r.query && r.query.get('email') === '1') return viewLoginEmail();
+  return `<div class="auth-wrap">${authSide('Bon retour !', 'Connectez-vous avec votre compte Google pour commander, suivre vos livraisons et gérer vos produits.')}
+  <div class="auth-main"><div class="auth-card">${authPhoto('basket')}<h1>Connexion</h1><p class="muted">Un seul bouton, sans mot de passe à retenir : utilisez votre compte Google (Gmail).</p>
+    <button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login">${GOOGLE_SVG}Se connecter avec Google</button>
+    <p class="center mt-2 small">Vous voulez vendre vos produits ? <a href="#/register?role=producer">Devenir vendeur</a></p>
+    <p class="xs muted center mt-2">En vous connectant, vous acceptez les conditions d'utilisation de GreenFlow.</p>
+  </div></div></div>`;
+}
+function authPhoto(key) { return `<div class="auth-photo"><img src="${onlinePhoto(key, 900)}" alt="" onerror="this.parentNode.remove()"><span>Photo d'illustration</span></div>`; }
+function viewLoginEmail() {
   return `<div class="auth-wrap">${authSide('Bon retour !', 'Connectez-vous pour gérer vos commandes, vos produits et vos favoris.')}
   <div class="auth-main"><div class="auth-card"><h1>Connexion</h1><p class="muted">Accédez à votre compte GreenFlow.</p>
     ${FBAuth.on() ? `<button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuer avec Google</button>
@@ -2828,6 +2890,21 @@ function viewLogin() {
   </div></div></div>`;
 }
 function viewRegister(r) {
+  if (r.query.get('email') === '1') return viewRegisterEmail(r);
+  const role = r.query.get('role') === 'producer' ? 'producer' : 'buyer';
+  return `<div class="auth-wrap">${authSide(role === 'producer' ? 'Vendez avec GreenFlow' : 'Rejoignez GreenFlow', role === 'producer' ? 'Publiez vos produits, GreenFlow trouve les clients, récupère chez vous et livre. Vous êtes payé après la livraison.' : 'Commandez des produits frais aux producteurs du Cameroun, livrés chez vous et payés à la livraison.')}
+  <div class="auth-main"><div class="auth-card">${authPhoto(role === 'producer' ? 'farm' : 'basket')}<h1>${role === 'producer' ? 'Devenir vendeur' : 'Créer votre compte'}</h1><p class="muted">Gratuit, en un geste avec votre compte Google.</p>
+    <fieldset style="border:0;padding:0;margin:0 0 6px"><legend class="label mb-1">Je veux</legend><div class="role-pick">
+      <label><input type="radio" name="g-role" value="buyer" ${role === 'buyer' ? 'checked' : ''}><span class="ic"><i class="fa-solid fa-basket-shopping"></i></span><span><b>Acheter</b><span>Familles, restaurants, boutiques</span></span></label>
+      <label><input type="radio" name="g-role" value="producer" ${role === 'producer' ? 'checked' : ''}><span class="ic"><i class="fa-solid fa-tractor"></i></span><span><b>Vendre</b><span>Agriculteurs, éleveurs, pêcheurs</span></span></label>
+    </div></fieldset>
+    <div class="field"><label for="r-ref">Code de parrainage</label><input id="r-ref" name="ref" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facultatif (ex. GF4K2P9)" value="${esc(r.query.get('ref') || '')}"><p class="help">Un ami vous a invité ? Votre première livraison est offerte.</p></div>
+    <button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login">${GOOGLE_SVG}Continuer avec Google</button>
+    <p class="xs muted center mt-2">Les vendeurs indiquent ensuite le nom de leur ferme, leur téléphone et l'adresse où GreenFlow récupère les produits (visible seulement par GreenFlow).</p>
+    <p class="center mt-2 small">Déjà inscrit ? <a href="#/login">Se connecter</a></p>
+  </div></div></div>`;
+}
+function viewRegisterEmail(r) {
   const role = r.query.get('role') === 'producer' ? 'producer' : 'buyer';
   return `<div class="auth-wrap">${authSide('Rejoignez GreenFlow', 'Créez un compte gratuit pour acheter des produits frais directement aux producteurs — ou pour vendre votre récolte.')}
   <div class="auth-main"><div class="auth-card"><h1>Créer votre compte</h1><p class="muted">Gratuit, en moins d'une minute.</p>
@@ -3950,11 +4027,13 @@ const Actions = {
   },
   'google-login': async el => {
     if (el.disabled) return; el.disabled = true;
-    const refIn = $('#r-ref'); let res;
+    const refIn = $('#r-ref'), roleIn = $('input[name="g-role"]:checked'), wantSell = (roleIn && roleIn.value === 'producer') || /role=producer/.test(location.hash); let res;
     try { res = await Auth.loginGoogle(refIn ? refIn.value : ''); }
     catch (e) { el.disabled = false; if (e.code !== 'CANCEL') toast(e.message, 'error'); return; }
     el.disabled = false;
     if (res.error) return toast(res.error, 'error');
+    if (res.admin) { forceCloseModal(); toast('GreenFlow est lancé ! Vous êtes l\'administrateur. Configurez vos coordonnées.'); return go('#/admin/settings'); }
+    if (wantSell && res.user.role === 'buyer') { forceCloseModal(); toast('Dernière étape : le nom de votre ferme, votre téléphone et l\'adresse de récupération.', 'info'); go('#/dashboard/profile'); setTimeout(() => { const fm = $('form[data-form="become-producer"]'); if (fm) fm.scrollIntoView({ block: 'center' }); }, 300); return; }
     if (res.isNew) { toast(`Bienvenue ${res.user.name} ! Ajoutez votre téléphone pour la livraison.`); UI.aiConv = null; return go('#/dashboard/profile'); }
     afterLogin(res.user);
   },
@@ -4036,6 +4115,7 @@ const Actions = {
     el.disabled = true; const okSent = await Mailer.send(SITE_EMAIL, 'Test GreenFlow : les emails marchent !', ['Bravo !', '', 'Cet email a été envoyé par votre site GreenFlow, depuis votre Gmail, grâce à EmailJS.', 'Les emails automatiques des commandes fonctionnent.', '', '— GreenFlow'], true); el.disabled = false;
     if (okSent) toast(`Email de test envoyé à ${SITE_EMAIL}. Regardez votre Gmail (et le dossier « Envoyés »).`); else { toast('Échec de l\'envoi : ' + Mailer.lastErr, 'error'); render(); }
   },
+  'hero-go': el => { heroShow(Number(el.dataset.i)); UI.heroPause = Date.now(); },
   'add-basket': () => {
     const b = weeklyBasket(); if (!b.items.length) return toast('Le panier de la semaine est vide.', 'info');
     const u = Auth.current(), key = Cart.key(), list = Cart.items(key); let n = 0;
@@ -4561,6 +4641,7 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
   window.addEventListener('load', () => setTimeout(faCheck, 300)); setTimeout(faCheck, 4000);
   ImageStore.open().catch(() => { /* photos indisponibles : un message s'affiche à l'import */ });
   render();
+  if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - (UI.heroPause || 0) > 9000 && $('.hero-slider')) heroShow((UI.heroIdx || 0) + 1); }, 5500);
   const startOnboarding = () => {
     if (Store.data.mode !== 'new' || $('#modal-root').innerHTML) return;
     if (Store.data.users.some(u => u.role === 'admin') && Cloud.on()) { if (parseHash().name !== 'login') go('#/login'); toast("Ouvrez le lien de vérification reçu par email, puis connectez-vous pour terminer l'installation.", 'info'); return; }
