@@ -858,6 +858,112 @@ img.ci.photo-ic{border-radius:50%;object-fit:cover;width:22px;height:22px;vertic
 .badge img.ci.photo-ic{width:18px;height:18px;vertical-align:-4px}
 .illus-tag{position:absolute;left:8px;bottom:8px;z-index:2;max-width:calc(100% - 16px);background:rgba(6,40,30,.62);color:#fff;font-size:10.5px;font-weight:600;line-height:1.3;padding:3px 8px;border-radius:999px;pointer-events:none;backdrop-filter:blur(4px)}
 .pd-img{position:relative}.photo-mosaic{position:relative}
+/* ===== Accueil vitrine ===== */
+.lp-hero,.lp-word{background:#F4F4F0}
+.lp-hero{padding:56px 0 40px;overflow:hidden;overflow-x:clip;overflow-y:visible}
+.lp-hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+.lp-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--secondary);background:#E1F2EA;padding:6px 14px;border-radius:999px;margin-bottom:18px}
+.lp-h1{font-size:clamp(40px,6vw,78px);line-height:1.02;letter-spacing:-.04em;font-weight:500;color:#0B1F17;margin:0 0 20px}
+.lp-lead{font-size:clamp(16px,1.5vw,20px);color:#4B5B53;max-width:580px;margin:0 0 28px;line-height:1.55}
+.lp-cta-card{background:#07130E;color:#fff;border-radius:28px;padding:26px 28px;max-width:620px;box-shadow:0 30px 60px -30px rgba(2,44,34,.6)}
+.lp-cta-t{font-size:20px;font-weight:600;margin:0}
+.lp-cta-s{color:#A7B8B0;margin:4px 0 18px;font-size:15px}
+.lp-cta-row,.lp-final-row{display:flex;flex-wrap:wrap;gap:12px}
+.lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:999px;font-family:inherit;font-weight:600;font-size:16px;line-height:1.1;border:1.5px solid transparent;cursor:pointer;text-decoration:none;transition:transform .25s,background .25s,color .25s,border-color .25s}
+.lp-btn:hover{transform:translateY(-2px)}.lp-btn i{font-size:14px}
+.lp-btn-light{background:#fff;color:#0B1F17}.lp-btn-light:hover{background:#ECFDF5;color:#0B1F17}
+.lp-btn-line{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}.lp-btn-line:hover{border-color:#fff;color:#fff}
+.lp-mock{position:relative;min-height:470px}
+.lp-orbit{position:absolute;left:-6%;top:-4%;width:112%;height:108%;fill:none;stroke:#C4CFC9;stroke-width:1.3;stroke-dasharray:6 9;animation:lpDash 40s linear infinite}
+.lp-win{position:relative;z-index:1;background:#fff;border-radius:18px;box-shadow:0 40px 80px -30px rgba(11,31,23,.38);overflow:hidden;width:84%;margin-top:30px}
+.lp-win-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;font-size:13px}
+.lp-win-bar b{font-family:Georgia,serif;font-style:italic;color:var(--secondary);font-size:16px}
+.lp-dots{display:flex;gap:5px}.lp-dots i{width:8px;height:8px;border-radius:50%;background:#E5E7EB}
+.lp-win-ic{display:flex;gap:10px;color:#6B7280;font-size:11px}
+.lp-win-hero{position:relative;height:230px;overflow:hidden;background:linear-gradient(135deg,#34D399,#065F46)}
+.lp-win-hero img,.lp-win-row img,.lp-vis>img,.lp-float-ph img,.lp-r-ph img,.lp-final-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.lp-win-cap{position:absolute;left:18px;bottom:14px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+.lp-win-cap b{display:block;font-size:30px;letter-spacing:-.02em}.lp-win-cap small{font-size:11px}
+.lp-win-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}
+.lp-win-row span{aspect-ratio:1;border-radius:8px;overflow:hidden;background:#D1FAE5}
+.lp-float{position:absolute;z-index:2;right:0;top:96px;width:180px;background:#fff;border-radius:16px;padding:12px;box-shadow:0 30px 60px -20px rgba(11,31,23,.45);animation:lpFloat 6s ease-in-out infinite}
+.lp-float-ph{display:block;height:120px;border-radius:10px;overflow:hidden;background:#FEF3C7}
+.lp-qty{display:flex;justify-content:space-between;align-items:center;border:1px solid #E5E7EB;border-radius:8px;padding:6px 12px;margin:10px 0 8px;font-size:14px}
+.lp-add{border:1.5px solid #0B1F17;border-radius:8px;text-align:center;padding:7px;font-size:14px}
+.lp-pill{position:absolute;z-index:2;left:-8px;bottom:44px;background:#0B1F17;color:#fff;border-radius:999px;padding:10px 16px;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);animation:lpFloat 7s ease-in-out -2s infinite}
+.lp-pill i{color:var(--light)}
+.lp-credit{position:absolute;right:0;bottom:0;font-size:11px;color:#8A968F}
+.kb{animation:lpKb 18s ease-in-out infinite alternate}
+.lp-word{padding:0 0 70px;text-align:center;overflow:hidden}
+.lp-word-txt{font-size:clamp(58px,15.5vw,215px);font-weight:900;letter-spacing:-.06em;line-height:.95;background-size:170% auto,cover;background-position:0% 40%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:lpPan 26s ease-in-out infinite alternate;user-select:none;padding-bottom:.04em}
+.lp-js .lp-word-txt{clip-path:inset(0 0 100% 0);transform:translateY(40px)}
+.lp-word-txt{transition:clip-path 1.4s cubic-bezier(.2,.7,.2,1),transform 1.4s cubic-bezier(.2,.7,.2,1)}
+.lp-js .lp-word.in .lp-word-txt{clip-path:inset(0 0 0 0);transform:none}
+.lp-word-sub{font-size:clamp(22px,3vw,36px);color:#0B1F17;letter-spacing:-.025em;margin:6px 0 0}
+.lp-dark,.lp-quote{background:#050C09;color:#fff}
+.lp-dark{padding:96px 0 70px}
+.lp-h2{font-size:clamp(32px,5vw,66px);line-height:1.05;letter-spacing:-.04em;font-weight:500;margin:0 0 48px}
+.lp-type{position:relative}.lp-ghost{visibility:hidden}.lp-typed{position:absolute;left:0;top:0;right:0}
+.lp-typed::after{content:'';display:inline-block;width:3px;height:.85em;background:currentColor;margin-left:6px;vertical-align:-.08em;animation:lpBlink 1s steps(1) infinite}
+.lp-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.lp-card{background:#0F1B16;border-radius:24px;padding:20px 20px 30px;border:1px solid rgba(255,255,255,.06);transition:transform .35s}
+.lp-card:hover{transform:translateY(-6px)}
+.lp-card h3{font-size:clamp(22px,2.2vw,28px);font-weight:500;letter-spacing:-.02em;margin:22px 6px 8px;color:#fff}
+.lp-card p{color:#A7B8B0;margin:0 6px;font-size:16px}
+.lp-vis{position:relative;height:260px;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#065F46,#022C22)}
+.lp-receipt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;background:#fff;color:#111;border-radius:12px;padding:12px 14px;font-size:12.5px;box-shadow:0 20px 40px rgba(0,0,0,.45)}
+.lp-r-top{display:flex;gap:10px;align-items:center;margin-bottom:10px}.lp-r-top small{display:block;color:#6B7280}
+.lp-r-ph{width:40px;height:40px;border-radius:8px;overflow:hidden;background:#D1FAE5;flex:none}
+.lp-r-line{display:flex;justify-content:space-between;padding:2px 0}
+.lp-r-tot{font-weight:700;font-size:14px;border-top:1px solid #eee;margin-top:4px;padding-top:6px}
+.lp-r-btn{margin-top:10px;background:var(--primary);color:#fff;text-align:center;border-radius:8px;padding:8px;font-weight:700}
+.lp-tag{position:absolute;background:rgba(255,255,255,.96);color:#0B1F17;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:lpFloat 6s ease-in-out infinite}
+.lp-tag i{color:var(--primary)}.lp-tag-a{left:14px;top:18px}.lp-tag-b{right:14px;bottom:18px;animation-delay:-3s}
+.lp-dim{filter:brightness(.42) saturate(.8)}
+.lp-ring{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px 0 0 -95px;transform:rotate(-90deg)}
+.lp-ring circle{fill:none;stroke-width:5}.lp-ring .bg{stroke:rgba(255,255,255,.18)}
+.lp-ring .fg{stroke:var(--light);stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:24;transition:stroke-dashoffset 2s cubic-bezier(.2,.7,.2,1) .3s}
+.lp-js .lp-ring .fg{stroke-dashoffset:327}.lp-js .lp-vis-ring.in .lp-ring .fg{stroke-dashoffset:24}
+.lp-ring-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.lp-ring-t b{font-size:26px;letter-spacing:-.02em}.lp-ring-t small{color:#D1FAE5;font-size:12px}
+.lp-quote{padding:30px 0 100px}
+.lp-quote blockquote{margin:0;font-size:clamp(26px,3.6vw,48px);line-height:1.18;letter-spacing:-.03em;max-width:1100px}
+.lp-quote-by{margin:28px 0 0;display:flex;flex-direction:column;gap:2px}.lp-quote-by b{font-size:18px}.lp-quote-by span{color:#8FA39A;font-size:14px}
+.lp-stats{background:#fff;padding:96px 0}
+.lp-stats .lp-h2,.lp-final .lp-h2{color:#0B1F17}.lp-dark .lp-h2,.lp-quote blockquote{color:#fff}
+.cat-tile .img-fallback .nf{display:none}
+.lp-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+.lp-stat{background:#F4F4F0;border-radius:22px;padding:30px 32px}
+.lp-stat b{display:block;font-size:clamp(38px,4.8vw,62px);font-weight:500;letter-spacing:-.04em;color:#0B1F17;line-height:1.05;font-variant-numeric:tabular-nums}
+.lp-stat span{display:block;font-size:19px;color:#0B1F17;margin-top:6px}.lp-stat small{display:block;color:#5F6F67;font-size:15px;margin-top:4px}
+.lp-final{background:#F4F4F0;padding:96px 0 100px;text-align:center;overflow:hidden}
+.lp-final .lp-h2{margin-bottom:28px}.lp-final-row{justify-content:center}
+.lp-final .lp-btn-light{background:#0B1F17;color:#fff}.lp-final .lp-btn-light:hover{background:#064E3B;color:#fff}
+.lp-final .lp-btn-line{color:#0B1F17;border-color:#0B1F17}
+.lp-final-ph{display:flex;justify-content:center;gap:14px;margin-bottom:44px}
+.lp-final-ph span{width:clamp(54px,10vw,112px);aspect-ratio:1;border-radius:22px;overflow:hidden;background:#D1FAE5;animation:lpFloat 5s ease-in-out infinite;animation-delay:calc(var(--d) * -1s);box-shadow:0 16px 30px -14px rgba(11,31,23,.45)}
+.lp-note{color:#5F6F67;font-size:14px;margin:16px 0 0}
+.rv{transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.lp-js .rv{opacity:0;transform:translateY(30px)}.lp-js .rv.in{opacity:1;transform:none}
+.lp-hero-text .rv:nth-child(2),.lp-cards .rv:nth-child(2),.lp-stat-grid .rv:nth-child(2){transition-delay:.1s}
+.lp-hero-text .rv:nth-child(3),.lp-cards .rv:nth-child(3),.lp-stat-grid .rv:nth-child(3){transition-delay:.2s}
+.lp-hero-text .rv:nth-child(4),.lp-stat-grid .rv:nth-child(4){transition-delay:.3s}
+@keyframes lpKb{from{transform:scale(1)}to{transform:scale(1.15) translate(-2%,-2%)}}
+@keyframes lpFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes lpDash{to{stroke-dashoffset:-600}}
+@keyframes lpPan{from{background-position:0% 30%,center}to{background-position:100% 70%,center}}
+@keyframes lpBlink{50%{opacity:0}}
+@media (max-width:900px){
+  .lp-hero{padding:28px 0 30px}.lp-hero-grid{grid-template-columns:1fr;gap:34px}
+  .lp-cta-card{padding:20px;border-radius:22px}.lp-cta-row .lp-btn{width:100%}
+  .lp-mock{min-height:330px}.lp-win{width:88%;margin-top:0}.lp-win-hero{height:160px}
+  .lp-float{width:128px;top:40px;right:-2px;padding:9px}.lp-float-ph{height:78px}
+  .lp-pill{left:0;bottom:12px;font-size:12px}
+  .lp-cards,.lp-stat-grid{grid-template-columns:1fr}
+  .lp-dark,.lp-stats,.lp-final{padding:64px 0}.lp-quote{padding:0 0 70px}.lp-word{padding:0 0 50px}
+  .lp-h2{margin-bottom:32px}.lp-final-row .lp-btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.kb,.lp-float,.lp-pill,.lp-tag,.lp-orbit,.lp-word-txt,.lp-final-ph span,.lp-typed::after{animation:none}.lp-card:hover,.lp-btn:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -1050,7 +1156,7 @@ function freshBadge(p) { const f = freshness(p); return f && f.level !== 'vivant
 
 /* ---- Gmail ---- */
 function gmailLink(email, subject = '') { return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}${subject ? '&su=' + encodeURIComponent(subject) : ''}`; }
-function emailHtml(email, subject = 'GreenFlow') { if (!email) return ''; return `<a href="mailto:${esc(email)}">${esc(email)}</a> <a class="btn btn-outline btn-xs gmail-btn" target="_blank" rel="noopener" href="${gmailLink(email, subject)}"><b style="color:#EA4335">M</b> Écrire avec Gmail</a>`; }
+function emailHtml(email) { if (!email) return ''; return `<a href="mailto:${esc(email)}">${esc(email)}</a>`; }
 /* ---- Adresse où GreenFlow récupère les produits du vendeur (privée : vendeur et administrateur seulement) ---- */
 function pickupFieldsHtml(u, p) {
   u = u || {};
@@ -2269,6 +2375,7 @@ function render() {
   else if (r.name === 'faq') requestAnimationFrame(() => { const el = $('#faq'); if (el) el.scrollIntoView({ behavior: 'smooth' }); });
   else window.scrollTo(0, 0);
   document.title = (TITLES[r.name] ? TITLES[r.name] + ' · ' : '') + 'GreenFlow';
+  lpAnimate();
   const pid = r.query.get('p'); if (r.name === 'market' && pid && Store.product(pid)) setTimeout(() => openProductModal(pid), 0);
 }
 
@@ -2318,7 +2425,7 @@ function renderChrome() {
   </div>
   <div class="mobile-drawer"><nav aria-label="Menu mobile">
     ${links.map(l => `<a href="${l[1]}" class="${active(l[0])}"><i class="fa-solid ${l[3]}"></i>${l[2]}</a>`).join('')}
-    <a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Contact</a><a href="#/faq" class="${active('faq')}"><i class="fa-solid fa-circle-info"></i>FAQ</a>
+    <a href="#/contact" class="${active('contact')}"><i class="fa-solid fa-envelope"></i>Contact</a><a href="#/faq" class="${active('faq')}"><i class="fa-solid fa-circle-info"></i>FAQ</a>
     ${user ? `<a href="${dashLink}"><i class="fa-solid fa-gauge"></i>Tableau de bord</a><a href="#/" data-action="logout"><i class="fa-solid fa-arrow-right-from-bracket"></i>Se déconnecter</a>`
       : `<div class="row mt-2"><a href="#/login" class="btn btn-outline" style="flex:1">Connexion</a><a href="#/register" class="btn btn-primary" style="flex:1">S'inscrire</a></div>`}
   </nav></div>`;
@@ -2340,14 +2447,13 @@ function renderFooter() {
         ${socials.length ? `<div class="socials">${socials.map(x => `<a class="social-a" href="${esc(safeUrl(so[x[0]]))}" target="_blank" rel="noopener" aria-label="${x[2]}"><button tabindex="-1"><i class="fa-brands ${x[1]}"></i></button></a>`).join('')}</div>` : ''}
       </div>
       <div><h4>Plateforme</h4><ul><li><a href="#/market">Marketplace</a></li><li><a href="#/producers">Producteurs</a></li><li><a href="#/how">Comment ça marche</a></li><li><a href="#/ai">GreenFlow AI 2.0</a></li></ul></div>
-      <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="${contactMailto()}">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
+      <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
       <div><h4>Contact</h4><ul>
         ${c.address ? `<li><i class="fa-solid fa-location-dot"></i>&nbsp; ${esc(c.address)}</li>` : ''}
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
-        ${isEmail(SITE_EMAIL) ? `<li><a href="mailto:${esc(SITE_EMAIL)}"><i class="fa-solid fa-envelope"></i>&nbsp; ${esc(SITE_EMAIL)}</a></li><li><a target="_blank" rel="noopener" href="${gmailLink(SITE_EMAIL, 'Contact GreenFlow')}"><b style="color:#EA4335">M</b>&nbsp; Écrire avec Gmail</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
-        <li><a href="${contactMailto()}"><i class="fa-solid fa-paper-plane"></i>&nbsp; Écrire un email</a></li></ul></div>
+        <li><a href="#/contact"><i class="fa-solid fa-paper-plane"></i>&nbsp; Envoyer un message</a></li></ul></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Connecting Farmers. Empowering Agriculture.</span></div>
   </div>`;
@@ -2394,10 +2500,7 @@ function viewHome() {
   const producers = Store.producers().map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => b.s.views - a.s.views).slice(0, 4);
   const latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   return `
-  ${heroSliderHtml()}
-  <section class="trust-band"><div class="container trust-band-in">
-    <span><i class="fa-solid fa-tractor"></i>Directement des producteurs</span><span><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow à ${esc(commerce().zone || 'Douala')}</span><span><i class="fa-solid fa-coins"></i>Paiement à la livraison</span>${commerce().freeFrom > 0 ? `<span><i class="fa-solid fa-circle-check"></i>Livraison offerte dès ${fcfa(commerce().freeFrom)}</span>` : ''}
-  </div></section>
+  ${landingTop()}
 
   <section class="section tight">
     <div class="container">
@@ -2418,50 +2521,7 @@ function viewHome() {
     </div>
   </section>
 
-  <section class="section alt textured" id="how">
-    <div class="container">
-      <div class="section-head"><div><span class="kicker">Comment ça marche</span><h2>Simple et sans souci</h2><p>Quatre étapes du champ à votre cuisine ou votre restaurant.</p></div></div>
-      <div class="steps">${[['fa-user-plus', 'Créez un compte', "Inscrivez-vous comme client ou comme vendeur en moins d'une minute."], ['fa-camera', 'Le vendeur publie', 'Photos, prix en FCFA et quantité disponible.'], ['fa-cart-shopping', 'Vous commandez', 'Ajoutez au panier et indiquez où livrer.'], ['fa-truck-fast', 'GreenFlow livre', 'Nous récupérons les produits chez le vendeur et vous les livrons. Vous payez à la livraison.']]
-        .map((s, i) => `<div class="step"><span class="num">0${i + 1}</span><div class="ic"><i class="fa-solid ${s[0]}"></i></div><h3>${s[1]}</h3><p>${s[2]}</p></div>`).join('')}</div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container benefits">
-      <div class="benefit-card farmers">
-        <h3><i class="fa-solid fa-tractor"></i>Pour les producteurs</h3>
-        <ul>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Vendez à toute la ville</b> : GreenFlow trouve les clients, vient chercher vos produits et les livre.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Fixez vos prix</b> et gérez votre stock depuis votre téléphone.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Photographiez vos produits</b> directement avec l'appareil photo.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b style="color:#fff">Sans abonnement</b> : GreenFlow prend seulement ${commerce().commissionPct} % sur ce qui est vendu et livré.</span></li>
-        </ul>
-        <button class="btn btn-white" data-action="become-producer">Commencer à vendre <i class="fa-solid fa-arrow-right"></i></button>
-      </div>
-      <div class="benefit-card buyers">
-        <h3><i class="fa-solid fa-basket-shopping" style="color:var(--primary)"></i>Pour les acheteurs</h3>
-        <ul>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Des produits plus frais</b>, directement de la ferme, de l'étang ou de la coopérative.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Des prix transparents</b> en FCFA, avec unité et quantité disponible.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Livré chez vous par GreenFlow</b> : ${deliveryText()}. Vous payez à la livraison.</span></li>
-          <li><i class="fa-solid fa-circle-check"></i><span><b>Suivez chaque commande</b> d'« en attente » à « livrée ».</span></li>
-        </ul>
-        <a href="#/market" class="btn btn-primary">Voir les produits <i class="fa-solid fa-arrow-right"></i></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="section tight">
-    <div class="container">
-      <div class="stats-band" aria-label="Chiffres de la plateforme">
-        <div class="stat"><span class="ic"><i class="fa-solid fa-tractor"></i></span><span><b>${num(Store.producers().length)}</b><span>Producteurs</span></span></div>
-        <div class="stat"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span><b>${num(pubs.length)}</b><span>Annonces actives</span></span></div>
-        <div class="stat"><span class="ic"><i class="fa-solid fa-receipt"></i></span><span><b>${num(Store.data.orders.length)}</b><span>Commandes passées</span></span></div>
-        <div class="stat"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>${num(Store.data.orders.filter(o => o.status === 'delivered').length)}</b><span>Commandes livrées</span></span></div>
-      </div>
-      <p class="xs muted center mt-1"><i class="fa-solid fa-signal"></i> Chiffres calculés en direct à partir des données de la plateforme.</p>
-    </div>
-  </section>
+  ${landingFeatures()}
 
   ${producers.length ? `<section class="section tight"><div class="container">
       <div class="section-head"><div><span class="kicker">Producteurs</span><h2>Ils vendent sur GreenFlow</h2></div><a href="#/producers" class="btn btn-ghost">Tous les producteurs <i class="fa-solid fa-arrow-right"></i></a></div>
@@ -2489,10 +2549,7 @@ function viewHome() {
     </div>
   </section>
 
-  <section class="section tight"><div class="container"><div class="cta-band">
-    <div><h2>Prêt à grandir avec GreenFlow ?</h2><p class="mb-0">Inscrivez-vous comme acheteur pour trouver des produits frais, ou comme producteur pour toucher de nouveaux clients.</p></div>
-    <div class="row"><a href="#/register" class="btn btn-white btn-lg">Créer un compte gratuit</a><a href="#/ai" class="btn btn-light btn-lg"><i class="fa-solid fa-robot"></i>Essayer GreenFlow AI</a></div>
-  </div></div></section>`;
+  ${landingFinal()}`;
 }
 
 /* ---------- MARKETPLACE ---------- */
@@ -2705,28 +2762,81 @@ function openReportModal(id) {
   </form>`, { label: 'Signalement' });
 }
 
-/* Visuel d'accueil : les vraies photos publiées par les producteurs, sinon les catégories (pas de photo de banque d'images). */
-/* Diaporama d'accueil : vraies photos en ligne + message + boutons. */
-const HERO_SLIDES = [
-  { photo: 'basket', kicker: 'Douala, Cameroun', title: 'Produits frais du Cameroun, livrés chez vous', text: "Fruits, légumes, poisson, viande, céréales : commandez en ligne, GreenFlow récupère chez le producteur et vous livre." },
-  { photo: 'farm', kicker: 'Producteurs', title: 'Vous cultivez, élevez ou pêchez ? Vendez avec GreenFlow', text: "Publiez vos produits avec votre téléphone. Nous trouvons les clients, venons chercher chez vous et livrons. Inscription gratuite." },
-  { photo: 'legumes', kicker: 'Sans risque', title: 'Vous payez à la livraison', text: "Vous voyez vos produits avant de payer, en espèces, au livreur GreenFlow." }
-];
-function heroSliderHtml() {
-  const u = Auth.current(), i = (UI.heroIdx || 0) % HERO_SLIDES.length;
-  const actions = !u ? `<button class="btn btn-google btn-lg" data-action="google-login">${GOOGLE_SVG}Se connecter avec Google</button><button class="btn btn-white-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir vendeur</button>`
-    : `<a href="#/market" class="btn btn-primary btn-lg"><i class="fa-solid fa-store"></i>Voir les produits</a>${u.role === 'buyer' ? '<button class="btn btn-white-outline btn-lg" data-action="become-producer"><i class="fa-solid fa-tractor"></i>Devenir vendeur</button>' : u.role === 'producer' ? '<a href="#/dashboard/product-form" class="btn btn-white-outline btn-lg"><i class="fa-solid fa-plus"></i>Publier un produit</a>' : '<a href="#/admin/orders" class="btn btn-white-outline btn-lg"><i class="fa-solid fa-receipt"></i>Commandes</a>'}`;
-  return `<section class="hero-slider" aria-roledescription="carrousel" aria-label="GreenFlow en bref">
-    ${HERO_SLIDES.map((s, k) => `<div class="hs-slide ${k === i ? 'on' : ''}" aria-hidden="${k !== i}"><img src="${onlinePhoto(s.photo, 1600)}" alt="" loading="${k ? 'lazy' : 'eager'}" onerror="this.remove()">
-      <div class="container hs-wrap"><div class="hs-content"><span class="hs-kicker"><i class="fa-solid fa-location-dot"></i>${esc(s.kicker)}</span><h${k ? 2 : 1} class="hs-title">${esc(s.title)}</h${k ? 2 : 1}><p>${esc(s.text)}</p><div class="hs-actions">${actions}</div></div></div></div>`).join('')}
-    <div class="hs-dots" role="tablist">${HERO_SLIDES.map((s, k) => `<button class="${k === i ? 'on' : ''}" data-action="hero-go" data-i="${k}" aria-label="Diapositive ${k + 1}"></button>`).join('')}</div>
-    <span class="hs-credit">Photos d'illustration</span>
-  </section>`;
+/* ---------- ACCUEIL : page vitrine (vraies photos en ligne, animations) ---------- */
+function lpCta(u) {
+  const sell = '<button class="lp-btn lp-btn-line" data-action="become-producer">Devenir vendeur<i class="fa-solid fa-arrow-right"></i></button>';
+  if (!u) return `<button class="lp-btn lp-btn-light" data-action="google-login">${GOOGLE_SVG}Se connecter avec Google</button>${sell}`;
+  return `<a href="#/market" class="lp-btn lp-btn-light">Voir les produits<i class="fa-solid fa-arrow-right"></i></a>` + (u.role === 'buyer' ? sell
+    : u.role === 'producer' ? '<a href="#/dashboard/product-form" class="lp-btn lp-btn-line">Publier un produit<i class="fa-solid fa-plus"></i></a>'
+    : '<a href="#/admin/orders" class="lp-btn lp-btn-line">Commandes<i class="fa-solid fa-receipt"></i></a>');
 }
-function heroShow(i) {
-  const s = $$('.hero-slider .hs-slide'); if (!s.length) return; UI.heroIdx = (i + s.length) % s.length;
-  s.forEach((el, k) => { el.classList.toggle('on', k === UI.heroIdx); el.setAttribute('aria-hidden', k !== UI.heroIdx); });
-  $$('.hero-slider .hs-dots button').forEach((b, k) => b.classList.toggle('on', k === UI.heroIdx));
+function lpPh(key, w, cls = '') { const s = onlinePhoto(key, w); return s ? `<img class="${cls}" src="${s}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : ''; }
+function landingTop() {
+  const u = Auth.current(), cm = commerce(), z = esc(cm.zone || 'Douala');
+  return `<section class="lp-hero"><div class="container lp-hero-grid">
+    <div class="lp-hero-text">
+      <span class="lp-eyebrow rv"><i class="fa-solid fa-location-dot"></i>${z}, Cameroun</span>
+      <h1 class="lp-h1 rv">Le marché frais de ${z}, livré chez vous</h1>
+      <p class="lp-lead rv">Bien plus qu'une boutique en ligne : GreenFlow relie les producteurs camerounais aux familles, restaurants et boutiques. Vous commandez, nous récupérons chez le producteur et nous livrons. Vous payez à la livraison.</p>
+      <div class="lp-cta-card rv">
+        <p class="lp-cta-t">${u ? 'Bon retour sur GreenFlow' : 'Inscription gratuite, en un geste'}</p>
+        <p class="lp-cta-s">${deliveryText()}</p>
+        <div class="lp-cta-row">${lpCta(u)}</div>
+      </div>
+    </div>
+    <div class="lp-mock rv" role="img" aria-label="Aperçu de GreenFlow (photos d'illustration)">
+      <svg class="lp-orbit" viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><path d="M10 290 C 120 30, 470 -10, 590 210"/><path d="M6 390 C 200 520, 460 500, 596 320"/></svg>
+      <div class="lp-win">
+        <div class="lp-win-bar"><span class="lp-dots"><i></i><i></i><i></i></span><b>greenflow</b><span class="lp-win-ic"><i class="fa-solid fa-magnifying-glass"></i><i class="fa-regular fa-user"></i><i class="fa-solid fa-basket-shopping"></i></span></div>
+        <div class="lp-win-hero">${lpPh('basket', 900, 'kb')}<div class="lp-win-cap"><b>GreenFlow</b><small>Du champ à votre cuisine</small></div></div>
+        <div class="lp-win-row">${['fruits', 'legumes', 'poisson', 'tubercules'].map(k => `<span>${lpPh(k, 260)}</span>`).join('')}</div>
+      </div>
+      <div class="lp-float"><span class="lp-float-ph">${lpPh('fruits', 320)}</span><div class="lp-qty"><span>−</span><b>1</b><span>+</span></div><div class="lp-add"><i class="fa-solid fa-cart-shopping"></i></div></div>
+      <div class="lp-pill"><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow</div>
+      <span class="lp-credit">Photos d'illustration</span>
+    </div>
+  </div></section>
+  <section class="lp-word" aria-label="GreenFlow, du champ à votre cuisine"><div class="container">
+    <div class="lp-word-txt" aria-hidden="true" style="background-image:url('${onlinePhoto('field', 1600)}'),linear-gradient(120deg,#34D399,#065F46)">GreenFlow</div>
+    <p class="lp-word-sub rv">Du champ à votre cuisine.</p>
+  </div></section>`;
+}
+function lpStat(n, suf, title, text) { return `<div class="lp-stat rv"><b data-count="${n}" data-suf="${suf}">${num(n)}${suf}</b><span>${title}</span><small>${text}</small></div>`; }
+function landingFeatures() {
+  const cm = commerce(), zs = deliveryZones(), fee = zs.length ? Math.min(...zs.map(x => x.fee)) : cm.deliveryFee, many = zs.length > 1, sub = 4500, z = esc(cm.zone || 'Douala');
+  return `<section class="lp-dark" id="how"><div class="container">
+    <h2 class="lp-h2 lp-type" data-text="Achetez et vendez plus malin dès maintenant">Achetez et vendez plus malin dès maintenant</h2>
+    <div class="lp-cards">
+      <article class="lp-card rv"><div class="lp-vis">${lpPh('legumes', 700, 'kb')}
+        <div class="lp-receipt"><div class="lp-r-top"><span class="lp-r-ph">${lpPh('legumes', 120)}</span><span><b>Légumes frais</b><small>Quantité : 3 · exemple</small></span></div>
+          <div class="lp-r-line"><span>Sous-total</span><span>${fcfa(sub)}</span></div><div class="lp-r-line"><span>Livraison</span><span>${fcfa(fee)}</span></div><div class="lp-r-line lp-r-tot"><span>Total</span><span>${fcfa(sub + fee)}</span></div>
+          <div class="lp-r-btn">Payer à la livraison</div></div></div>
+        <h3>Paiement à la livraison</h3><p>Vous voyez vos produits avant de payer, en espèces, au livreur GreenFlow. Aucune carte bancaire.</p></article>
+      <article class="lp-card rv"><div class="lp-vis">${lpPh('farm', 700, 'kb')}<div class="lp-tag lp-tag-a"><i class="fa-solid fa-tractor"></i>Récupéré chez le producteur</div><div class="lp-tag lp-tag-b"><i class="fa-solid fa-camera"></i>Publié depuis un téléphone</div></div>
+        <h3>Nous venons chercher chez vous</h3><p>Vendeurs : publiez vos produits avec votre téléphone. GreenFlow trouve les clients, récupère chez vous et livre.</p></article>
+      <article class="lp-card rv"><div class="lp-vis lp-vis-ring">${lpPh('field', 700, 'kb lp-dim')}
+        <svg class="lp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg"/></svg>
+        <div class="lp-ring-t">${many ? '<small>dès</small>' : ''}<b>${fcfa(fee)}</b><small>la livraison à ${z}</small></div></div>
+        <h3>Livraison partout à ${z}</h3><p>${cm.freeFrom > 0 ? `Offerte dès ${fcfa(cm.freeFrom)} d'achat. ` : ''}Suivez chaque commande, de « en attente » à « livrée ».</p></article>
+    </div></div></section>
+  <section class="lp-quote"><div class="container"><blockquote class="rv">« Du champ à votre cuisine, sans intermédiaires inutiles : le producteur fixe son prix, vous payez à la livraison. »</blockquote><p class="lp-quote-by rv"><b>La promesse GreenFlow</b><span>${z}, Cameroun</span></p></div></section>
+  <section class="lp-stats"><div class="container">
+    <h2 class="lp-h2 rv">La place de marché agricole<br>de ${z}</h2>
+    <div class="lp-stat-grid">
+      ${lpStat(cm.commissionPct, ' %', 'de commission seulement', 'Payée par le vendeur, uniquement sur ce qui est vendu et livré.')}
+      ${lpStat(0, ' FCFA', "pour s'inscrire", 'Acheteurs et vendeurs, sans abonnement.')}
+      ${lpStat(fee, ' FCFA', many ? 'la livraison, selon le quartier' : 'la livraison', `Partout à ${z}, payée à la livraison.`)}
+      ${cm.freeFrom > 0 ? lpStat(cm.freeFrom, ' FCFA', 'et la livraison est offerte', "À partir de ce montant d'achat.") : ''}
+    </div></div></section>`;
+}
+function landingFinal() {
+  const u = Auth.current();
+  return `<section class="lp-final"><div class="container">
+    <div class="lp-final-ph" aria-hidden="true">${['fruits', 'poisson', 'cereales', 'volaille', 'tubercules'].map((k, i) => `<span style="--d:${i}">${lpPh(k, 240)}</span>`).join('')}</div>
+    <h2 class="lp-h2 rv">${u ? 'Tout le marché frais, au même endroit' : "Rejoignez GreenFlow dès aujourd'hui"}</h2>
+    <div class="lp-final-row rv">${lpCta(u)}</div>
+    ${u ? '' : '<p class="lp-note">Connexion avec votre compte Google : aucun mot de passe à retenir.</p>'}
+  </div></section>`;
 }
 const GOOGLE_SVG = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 function photoMosaic() { return `<div class="photo-mosaic" role="img" aria-label="Produits agricoles (photos d'illustration)">${['legumes', 'fruits', 'poisson', 'tubercules'].map(k => `<a href="#/market?cat=${k}">${img('', catOf(k).name, k)}</a>`).join('')}<span class="illus-tag">Photos d'illustration</span></div>`; }
@@ -2835,19 +2945,18 @@ const FAQ = [
 ];
 function viewContact() {
   const u = Auth.current(); const c = Store.data.settings.contact;
-  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [isEmail(SITE_EMAIL), 'fa-envelope', 'Email', emailHtml(SITE_EMAIL, 'Contact GreenFlow')], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
+  const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Contact</div><h1>Contactez-nous</h1><p>Nous sommes là pour aider producteurs et acheteurs.</p></div></div>
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad"><h2 class="card-title">Envoyer un message</h2>
-      <a class="btn btn-primary btn-block mb-2" href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Écrire à ${esc(SITE_EMAIL)}</a>
-      <p class="small muted">Ou utilisez le formulaire ci-dessous :</p>
+      <p class="small muted">Écrivez directement ici : votre message arrive tout de suite chez l'équipe GreenFlow, qui vous répond par email.</p>
       <form data-form="contact" novalidate><div class="form-grid">
-        <div class="field"><label for="c-name">Nom <span class="req">*</span></label><input id="c-name" name="name" value="" maxlength="60" autocomplete="off"></div>
-        <div class="field"><label for="c-email">Email <span class="req">*</span></label><input id="c-email" name="email" type="email" value="" autocomplete="off"></div>
+        <div class="field"><label for="c-name">Nom <span class="req">*</span></label><input id="c-name" name="name" value="${u ? esc(u.name || '') : ''}" maxlength="60" autocomplete="name"></div>
+        <div class="field"><label for="c-email">Email <span class="req">*</span></label><input id="c-email" name="email" type="email" value="${u && isEmail(u.email || '') ? esc(u.email) : ''}" autocomplete="email"></div>
         <div class="field full"><label for="c-subject">Sujet <span class="req">*</span></label><select id="c-subject" name="subject"><option value="">Choisir un sujet</option><option>Acheter des produits</option><option>Vendre sur GreenFlow</option><option>Partenariat</option><option>Autre</option></select></div>
         <div class="field full"><label for="c-msg">Message <span class="req">*</span></label><textarea id="c-msg" name="message" maxlength="1000" placeholder="Comment pouvons-nous vous aider ?"></textarea></div>
       </div><button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-paper-plane"></i>Envoyer</button>
-      <p class="xs muted mt-1 mb-0">Votre message est transmis à l'équipe dans l'espace d'administration.</p></form></div>
+      <p class="xs muted mt-1 mb-0">Envoi en ligne, sans ouvrir votre messagerie.</p></form></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
       ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-solid ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
     </div>
@@ -3059,7 +3168,7 @@ function openOrderModal(id) {
     ${moneyBlock(o, persp)}
     ${persp === 'admin' ? adminContactBlock(o) : ''}
     <dl class="spec mt-2">${persp === 'producer' ? '' : `<dt>Vendeur</dt><dd>${esc(o.producerName)}</dd>`}${persp === 'admin' ? `<dt>Client</dt><dd>${esc(o.buyerName)}</dd>` : ''}<dt>${persp === 'producer' ? 'Récupération' : 'Livraison'}</dt><dd>${deliveryLine(o, persp)}</dd>${persp === 'buyer' && o.phone ? `<dt>Votre téléphone</dt><dd>${esc(fmtPhone(o.phone))}</dd>` : ''}</dl>
-    ${persp === 'admin' ? '' : `<p class="xs muted">Une question sur cette commande ? <a href="${contactMailto()}">Écrivez à GreenFlow</a>.</p>`}
+    ${persp === 'admin' ? '' : `<p class="xs muted">Une question sur cette commande ? <a href="#/contact">Écrivez à GreenFlow</a>.</p>`}
     <h3 style="font-size:15px">Historique</h3><ul class="timeline">${o.history.map(h => `<li><b>${STATUS_META[h.status] ? STATUS_META[h.status].label : esc(h.status)}</b> <span class="muted">· par ${esc(h.by)} · ${fmtDate(h.at, true)}</span></li>`).join('')}</ul>
   </div><div class="modal-foot">${orderActions(o, user)}<button class="btn btn-ghost" data-action="close-modal">Fermer</button></div>`, { label: 'Détails de la commande' });
 }
@@ -3841,7 +3950,7 @@ function aiLocalReply(raw, hasImage) {
   if (has('suivre', 'fermier') || (has('abonner', 'abonne') && has('producteur', 'ferme', 'agriculteur')))
     return out("<p>Pour vous <b>abonner à un fermier</b>, touchez « S'abonner » sur son profil, dans la liste des <a href=\"#/producers\">producteurs</a> ou sur une fiche produit. Vous recevrez une notification à chacun de ses nouveaux produits. Retrouvez-les dans Tableau de bord → Favoris.</p>", ['Voir les producteurs']);
   if (has('telephone', 'numero', 'appeler', 'contacter', 'whatsapp'))
-    return out(`<p>Pour toute question sur un produit ou une commande, contactez <b>GreenFlow</b> : <a href="${contactMailto()}">${esc(SITE_EMAIL)}</a> ou la page <a href="#/contact">Contact</a>. C'est GreenFlow qui s'occupe de la commande et de la livraison.</p>`);
+    return out(`<p>Pour toute question sur un produit ou une commande, contactez <b>GreenFlow</b> : la page <a href="#/contact">Contact</a>. C'est GreenFlow qui s'occupe de la commande et de la livraison.</p>`);
   if (has('spark', 'abonnement', 'formule', 'tarif', 'premium'))
     return out(`<p><b>Pas d'abonnement</b> : l'inscription est gratuite pour tout le monde.</p><ul><li>Le <b>client</b> paie les produits + la livraison (${deliveryText()}).</li><li>Le <b>vendeur</b> paie une commission de ${commerce().commissionPct} % seulement sur ce qui est vendu et livré.</li></ul><p>Pour suivre un fermier gratuitement, touchez « S'abonner » sur son profil.</p>`);
   if (has('devenir', 'vendre', 'compte producteur', 'publier', 'ajouter un produit', 'ajouter produit'))
@@ -4047,7 +4156,7 @@ const Actions = {
     const c = Store.data.settings.contact; const ph = normPhone(c.phone || c.whatsapp);
     openModal(`${modalHead('Mot de passe oublié')}<div class="modal-body"><p>Vos données GreenFlow sont enregistrées sur cet appareil : aucun email de récupération ne peut être envoyé.</p>
       <p><b>Solution :</b> contactez l'administrateur de GreenFlow. Dans <i>Administration → Utilisateurs</i>, il touche « Nouveau mot de passe » et vous donne un mot de passe provisoire, à changer ensuite dans votre profil.</p>
-      ${ph ? `<p class="mb-0">Administrateur : ${phoneHtml(ph)}</p>` : ''}${isEmail(SITE_EMAIL) ? `<p class="mb-0 mt-1">Email : ${emailHtml(SITE_EMAIL, 'Mot de passe oublié GreenFlow')}</p>` : ''}</div>
+      ${ph ? `<p class="mb-0">Administrateur : ${phoneHtml(ph)}</p>` : ''}<p class="mb-0 mt-1">Ou écrivez-nous depuis la <a href="#/contact">page Contact</a>.</p></div>
       <div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Compris</button></div>`, { label: 'Mot de passe oublié' });
   },
   'admin-reset-pw': async el => {
@@ -4115,7 +4224,6 @@ const Actions = {
     el.disabled = true; const okSent = await Mailer.send(SITE_EMAIL, 'Test GreenFlow : les emails marchent !', ['Bravo !', '', 'Cet email a été envoyé par votre site GreenFlow, depuis votre Gmail, grâce à EmailJS.', 'Les emails automatiques des commandes fonctionnent.', '', '— GreenFlow'], true); el.disabled = false;
     if (okSent) toast(`Email de test envoyé à ${SITE_EMAIL}. Regardez votre Gmail (et le dossier « Envoyés »).`); else { toast('Échec de l\'envoi : ' + Mailer.lastErr, 'error'); render(); }
   },
-  'hero-go': el => { heroShow(Number(el.dataset.i)); UI.heroPause = Date.now(); },
   'add-basket': () => {
     const b = weeklyBasket(); if (!b.items.length) return toast('Le panier de la semaine est vide.', 'info');
     const u = Auth.current(), key = Cart.key(), list = Cart.items(key); let n = 0;
@@ -4418,10 +4526,9 @@ const Forms = {
     Store.data.messages.push({ id: Store.newId('m'), name: el.name.value.trim(), email: el.email.value.trim(), subject: el.subject.value, message: el.message.value.trim(), read: false, at: Date.now() });
     notifyAdmins('Nouveau message', `${el.name.value.trim()} : ${el.subject.value}`, '#/admin/messages', 'fa-envelope');
     Store.save();
-    const to = SITE_EMAIL;
-    if (isEmail(to)) { const body = `${el.message.value.trim()}\n\n${el.name.value.trim()} (${el.email.value.trim()})`; const href = gmailLink(to, 'GreenFlow : ' + el.subject.value) + '&body=' + encodeURIComponent(body); f.reset();
-      openModal(`${modalHead('Message enregistré')}<div class="modal-body"><p>Votre message est enregistré pour l'équipe GreenFlow. Pour qu'il arrive directement dans sa boîte mail, envoyez-le aussi avec Gmail :</p></div><div class="modal-foot"><button class="btn btn-ghost" data-action="close-modal">Fermer</button><a class="btn btn-primary" target="_blank" rel="noopener" href="${href}"><b style="color:#fff">M</b> Envoyer avec Gmail</a></div>`, { label: 'Message enregistré' });
-    } else { f.reset(); toast('Message envoyé. Merci !'); }
+    const nm = el.name.value.trim(), em = el.email.value.trim(), sj = el.subject.value, msg = el.message.value.trim();
+    Mailer.toAdmin(`Message du site : ${sj}`, [`${nm} vous a écrit depuis la page Contact.`, `Son email : ${em}`, `Sujet : ${sj}`, '', msg, '', 'Répondez-lui à son adresse email.', Mailer.link('#/admin/messages')]);
+    f.reset(); toast("Message envoyé ! L'équipe GreenFlow vous répondra par email.");
   },
   async checkout(f) {
     const u = Auth.current(); if (!u || u.role === 'admin') return toast('Connectez-vous avec un compte client pour commander.', 'error');
@@ -4582,6 +4689,28 @@ document.addEventListener('click', e => {
   if (el.dataset.action !== 'modal-backdrop') e.preventDefault();
   runSafe(fn, el, e);
 });
+/* Animations de l'accueil : apparition au défilement, titre tapé, compteurs, anneau. */
+function lpAnimate() {
+  const els = $$('#app .rv, #app .lp-type, #app [data-count], #app .lp-vis-ring, #app .lp-word');
+  if (!els.length) return;
+  const play = el => {
+    el.classList.add('in');
+    if (el.classList.contains('lp-type') && !el.dataset.done) {
+      el.dataset.done = 1; const t = el.dataset.text || el.textContent; el.setAttribute('aria-label', t);
+      el.innerHTML = `<span class="lp-ghost" aria-hidden="true">${esc(t)}</span><span class="lp-typed" aria-hidden="true"></span>`;
+      const s = el.lastChild; let i = 0; const step = () => { if (!s.isConnected) return; s.textContent = t.slice(0, ++i); if (i < t.length) setTimeout(step, 35 + Math.random() * 45); }; setTimeout(step, 250);
+    }
+    if (el.dataset.count !== undefined && !el.dataset.done) {
+      el.dataset.done = 1; const end = Number(el.dataset.count) || 0, suf = el.dataset.suf || '', t0 = performance.now();
+      const tick = now => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / 1400); el.textContent = num(end * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
+  };
+  if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in')); return; }
+  document.documentElement.classList.add('lp-js');
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { play(e.target); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
+  els.forEach(el => io.observe(el));
+}
 /* Recalcule « Produits + livraison » quand la quantité ou le quartier change. */
 function refreshRecap(form) {
   if (!form) return; const u = Auth.current(), zone = form.elements.zone ? form.elements.zone.value : '';
@@ -4641,7 +4770,6 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
   window.addEventListener('load', () => setTimeout(faCheck, 300)); setTimeout(faCheck, 4000);
   ImageStore.open().catch(() => { /* photos indisponibles : un message s'affiche à l'import */ });
   render();
-  if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - (UI.heroPause || 0) > 9000 && $('.hero-slider')) heroShow((UI.heroIdx || 0) + 1); }, 5500);
   const startOnboarding = () => {
     if (Store.data.mode !== 'new' || $('#modal-root').innerHTML) return;
     if (Store.data.users.some(u => u.role === 'admin') && Cloud.on()) { if (parseHash().name !== 'login') go('#/login'); toast("Ouvrez le lien de vérification reçu par email, puis connectez-vous pour terminer l'installation.", 'info'); return; }
