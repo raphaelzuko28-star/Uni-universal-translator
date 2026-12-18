@@ -328,6 +328,8 @@ select.input{appearance:auto}
 .auth-main{display:flex;align-items:center;justify-content:center;padding:40px 20px}
 .auth-card{width:100%;max-width:460px}
 .auth-card h1{font-size:28px;font-weight:800}
+.btn-google{background:#fff;color:#1f2937;border:1px solid #d1d5db;gap:10px;margin:14px 0 4px}.btn-google:hover{background:#f9fafb;color:#111827}
+.or-sep{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:13px}.or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--border)}
 .divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
 .demo-accounts{display:grid;gap:8px}
@@ -1378,7 +1380,40 @@ const FBAuth = {
   sendReset(email) { return this.call('sendOobCode', { requestType: 'PASSWORD_RESET', email }); },
   async verified(idToken) { const j = await this.call('lookup', { idToken }); return !!(((j.users || [])[0] || {}).emailVerified); },
   changePw(idToken, password) { return this.call('update', { idToken, password, returnSecureToken: true }); },
-  test(key, email) { return this.call('createAuthUri', { identifier: email, continueUri: 'https://localhost' }, key); }
+  test(key, email) { return this.call('createAuthUri', { identifier: email, continueUri: 'https://localhost' }, key); },
+  /* Connexion avec un compte Google (Gmail), via le SDK officiel Firebase chargé seulement à ce moment-là. */
+  sdk: null,
+  loadSdk() {
+    if (window.firebase && firebase.auth) return Promise.resolve();
+    if (this.sdk) return this.sdk;
+    const add = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(Object.assign(new Error("Pas de connexion internet : impossible de charger la connexion Google."), { code: 'NETWORK' })); document.head.appendChild(s); });
+    const v = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    this.sdk = add(v + 'firebase-app-compat.js').then(() => add(v + 'firebase-auth-compat.js')).catch(e => { this.sdk = null; throw e; });
+    return this.sdk;
+  },
+  async google() {
+    if (!/^https?:$/.test(location.protocol)) throw Object.assign(new Error("La connexion Google fonctionne seulement quand le site est en ligne (adresse qui commence par https://)."), { code: 'PROTO' });
+    await this.loadSdk();
+    const pid = Cloud.cfg().projectId;
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp({ apiKey: this.key(), authDomain: pid + '.firebaseapp.com', projectId: pid });
+    const auth = firebase.auth(app); const provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+    let cred;
+    try { cred = await auth.signInWithPopup(provider); }
+    catch (e) {
+      const c = e && e.code || '';
+      const msg = c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'Connexion Google annulée.'
+        : c === 'auth/popup-blocked' ? 'Le navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pop-up pour ce site, puis réessayez.'
+        : c === 'auth/unauthorized-domain' ? `Ce site (${location.hostname}) n'est pas encore autorisé : dans Firebase → Authentication → Paramètres → Domaines autorisés, ajoutez « ${location.hostname} ».`
+        : c === 'auth/operation-not-allowed' ? "La connexion Google n'est pas encore activée : Firebase → Authentication → Méthode de connexion → Google → Activer."
+        : c === 'auth/network-request-failed' ? 'Pas de connexion internet.'
+        : 'Connexion Google impossible : ' + ((e && e.message) || c);
+      throw Object.assign(new Error(msg), { code: c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'CANCEL' : c });
+    }
+    const u = cred.user; const idToken = await u.getIdToken();
+    const out = { localId: u.uid, idToken, refreshToken: u.refreshToken, expiresIn: 3600, email: String(u.email || '').toLowerCase(), displayName: u.displayName || '', photoUrl: u.photoURL || '' };
+    try { await auth.signOut(); } catch (e) { /* la session est gérée par GreenFlow */ }
+    return out;
+  }
 };
 /* =========================================================================
    BASE DE DONNÉES PARTAGÉE — Cloud Firestore (API REST officielle de Google)
@@ -1875,6 +1910,32 @@ const Auth = {
     Store.save(); this.setSession(u.id); Cart.mergeGuest(u.id); return { user: u };
   },
   /* Connexion avec la base partagée : le profil est lu (ou créé) en ligne. */
+  /* Connexion avec Google : le compte est créé au premier passage (client), relié à la base partagée. */
+  async loginGoogle(parrainCode) {
+    const res = await FBAuth.google(); const em = res.email;
+    if (!em) return { error: "Ce compte Google n'a pas d'adresse email." };
+    const local = Store.data.users.find(x => String(x.email || '').trim().toLowerCase() === em);
+    if (Cloud.on()) {
+      Cloud.setTok(res, true);
+      if (local && local.id !== res.localId) Cloud.rekey(local.id, res.localId);
+      try { await Cloud.pull(); } catch (e) { if (e.code !== 'NETWORK') { Cloud.clearTok(); return { error: 'Base de données indisponible : ' + e.message }; } }
+    }
+    let u = Store.user(res.localId) || (!Cloud.on() ? local : null); let isNew = false;
+    if (!u) {
+      const rnd = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
+      u = await this.createUser({ id: res.localId, role: 'buyer', name: (res.displayName || em.split('@')[0]).slice(0, 60), email: em, password: rnd, whatsapp: '', location: '' }); isNew = true;
+      const par = userByRefCode(parrainCode);
+      if (par && par.id !== u.id) { u.referredBy = par.id; notify(par.id, 'Nouveau filleul', `${u.name} s'est inscrit avec votre code. Quand il aura reçu sa première commande, votre prochaine livraison sera offerte.`, '#/dashboard/profile', 'fa-user-plus'); }
+      notifyAdmins('Nouvel inscrit', `${u.name} a rejoint GreenFlow avec son compte Google.`, '#/admin/users', 'fa-user-plus');
+      notify(u.id, 'Bienvenue sur GreenFlow !', 'Explorez la marketplace et commandez des produits frais. Ajoutez votre téléphone dans votre profil pour la livraison.', '#/market', 'fa-leaf');
+    }
+    if (u.status !== 'active') { Cloud.clearTok(); return { error: 'Ce compte a été suspendu par un administrateur.' }; }
+    if (!u.email) u.email = em;
+    u.fbUid = res.localId; u.fbVerified = true; u.google = true;
+    this.setSession(u.id); Cart.mergeGuest(u.id); Store.save();
+    if (Cloud.on()) { try { await Cloud.push(); await Cloud.pull(); } catch (e) { /* hors ligne : envoi plus tard */ } }
+    return { user: Store.user(u.id) || u, isNew };
+  },
   async loginCloud(res, em, password, local) {
     const uid = res.localId;
     Cloud.setTok(res, true);
@@ -2684,6 +2745,8 @@ function pwField(id, name, label, auto) {
 function viewLogin() {
   return `<div class="auth-wrap">${authSide('Bon retour !', 'Connectez-vous pour gérer vos commandes, vos produits et vos favoris.')}
   <div class="auth-main"><div class="auth-card"><h1>Connexion</h1><p class="muted">Accédez à votre compte GreenFlow.</p>
+    ${FBAuth.on() ? `<button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuer avec Google</button>
+    <div class="or-sep"><span>ou avec votre email</span></div>` : ''}
     <form data-form="login" novalidate>
       <div class="field"><label for="l-email">Email <span class="req">*</span></label><input id="l-email" name="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="vous@exemple.com"></div>
       ${pwField('l-pw', 'password', 'Mot de passe', 'current-password')}
@@ -2697,6 +2760,8 @@ function viewRegister(r) {
   const role = r.query.get('role') === 'producer' ? 'producer' : 'buyer';
   return `<div class="auth-wrap">${authSide('Rejoignez GreenFlow', 'Créez un compte gratuit pour acheter des produits frais directement aux producteurs — ou pour vendre votre récolte.')}
   <div class="auth-main"><div class="auth-card"><h1>Créer votre compte</h1><p class="muted">Gratuit, en moins d'une minute.</p>
+    ${FBAuth.on() ? `<button type="button" class="btn btn-google btn-block btn-lg" data-action="google-login"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuer avec Google</button>
+    <div class="or-sep"><span>ou avec votre email</span></div>` : ''}
     <form data-form="register" novalidate>
       <fieldset style="border:0;padding:0;margin:0"><legend class="label mb-1">Je veux</legend><div class="role-pick">
         <label><input type="radio" name="role" value="buyer" ${role === 'buyer' ? 'checked' : ''} data-change="role-change"><span class="ic"><i class="fa-solid fa-basket-shopping"></i></span><span><b>Acheter</b><span>Restaurants, boutiques, familles</span></span></label>
@@ -3795,6 +3860,16 @@ const Actions = {
   'resend-verify': async el => {
     const pv = UI.pendingVerify; if (!pv) return toast('Reconnectez-vous pour renvoyer le lien.', 'info');
     el.disabled = true; try { await FBAuth.sendVerify(pv.idToken); toast(`Email de vérification renvoyé à ${pv.email}.`); } catch (e) { toast(e.message, 'error'); } el.disabled = false;
+  },
+  'google-login': async el => {
+    if (el.disabled) return; el.disabled = true;
+    const refIn = $('#r-ref'); let res;
+    try { res = await Auth.loginGoogle(refIn ? refIn.value : ''); }
+    catch (e) { el.disabled = false; if (e.code !== 'CANCEL') toast(e.message, 'error'); return; }
+    el.disabled = false;
+    if (res.error) return toast(res.error, 'error');
+    if (res.isNew) { toast(`Bienvenue ${res.user.name} ! Ajoutez votre téléphone pour la livraison.`); UI.aiConv = null; return go('#/dashboard/profile'); }
+    afterLogin(res.user);
   },
   'forgot-pw': () => {
     if (FBAuth.on()) {
