@@ -2401,7 +2401,7 @@ const TITLES = { home: 'Accueil', market: 'Marketplace', producers: 'Producteurs
 function render() {
   const r = parseHash(); const user = Auth.current();
   closeModal(true); $('#topnav').classList.remove('open');
-  if ((r.name === 'login' || r.name === 'register') && user) { location.replace(user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview'); return; }
+  if ((r.name === 'login' || r.name === 'register') && user) { location.replace('#/'); return; }
   if (r.name === 'dashboard') {
     if (!user) { SS.setItem('gf_after_login', location.hash); toast('Connectez-vous pour accéder à votre tableau de bord.', 'info'); location.replace('#/login'); return; }
     if (user.role === 'admin') { location.replace('#/admin/overview'); return; }
@@ -2502,7 +2502,7 @@ function renderFooter() {
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v19-12</span></span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v19-12b</span></span></div>
   </div>`;
 }
 
@@ -4126,7 +4126,7 @@ function deleteProductData(ids) {
 function afterLogin(user) {
   const next = SS.getItem('gf_after_login'); SS.removeItem('gf_after_login');
   toast(`Bienvenue, ${user.name.split(' ')[0]} !`); UI.aiConv = null;
-  go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : (user.role === 'admin' ? '#/admin/overview' : '#/'));
+  go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : '#/'); /* tout le monde arrive sur le vrai site ; l'admin a son tableau de bord dans le menu */
 }
 
 async function handleVideo(f) {
