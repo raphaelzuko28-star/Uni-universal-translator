@@ -2500,7 +2500,7 @@ function renderFooter() {
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
-        <li><a href="${contactMailto()}" target="_blank" rel="noopener"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
+        <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine.</span></div>
   </div>`;
@@ -2992,7 +2992,7 @@ function viewContact() {
   <div class="container section tight"><div class="grid-2e">
     <div class="card card-pad contact-mail"><h2 class="card-title">Écrivez-nous</h2>
       <p class="muted">Une question, une grosse commande, un partenariat ? Envoyez-nous un email : l'équipe GreenFlow vous répond rapidement.</p>
-      <a class="btn btn-primary btn-block btn-lg" href="${contactMailto()}" target="_blank" rel="noopener"><i class="fa-solid fa-envelope"></i>Envoyer un email à GreenFlow</a>
+      <a class="btn btn-primary btn-block btn-lg" href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Envoyer un email à GreenFlow</a>
       ${normPhone(c.whatsapp) ? `<a class="btn btn-outline btn-block mt-1" target="_blank" rel="noopener" href="${waLink(normPhone(c.whatsapp), 'Bonjour GreenFlow, ')}"><i class="fa-solid fa-comment-dots"></i>Écrire sur WhatsApp</a>` : ''}
       <p class="xs muted mt-2 mb-0">Le bouton ouvre votre application email (Gmail…) avec notre adresse déjà remplie : vous écrivez seulement votre message.</p></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
