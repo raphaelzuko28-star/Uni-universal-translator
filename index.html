@@ -702,7 +702,7 @@ pre.code{background:#0B1F19;color:#D1FAE5;border-radius:12px;padding:14px;font-s
 .grid-2>*,.grid-2e>*,.market-layout>*,.dash-main,.ai-main,.card{min-width:0}
 pre.code{max-width:100%;white-space:pre}
 .nav-links a{white-space:nowrap}
-@media (max-width:1420px){.nav-links a[href="#/about"],.nav-links a[href="#/how"]{display:none}}
+@media (max-width:1100px){.nav-links a[href="#/about"]{display:none}}
 .phone-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:var(--tint);color:var(--secondary);font-weight:700;font-size:13.5px;flex-wrap:wrap;max-width:100%}.phone-chip>a,.phone-chip>span{white-space:nowrap}
 .phone-chip a{color:inherit}
 .phone-chip .copy{border:0;background:#fff;color:var(--secondary);width:26px;height:26px;border-radius:50%;font-size:12px}
@@ -964,6 +964,45 @@ img.ci.photo-ic{border-radius:50%;object-fit:cover;width:22px;height:22px;vertic
   .lp-h2{margin-bottom:32px}.lp-final-row .lp-btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){.kb,.lp-float,.lp-pill,.lp-tag,.lp-orbit,.lp-word-txt,.lp-final-ph span,.lp-typed::after{animation:none}.lp-card:hover,.lp-btn:hover{transform:none}}
+/* Photo réelle + cartes flottantes */
+.lp-photo{position:relative;padding:28px 0}
+.lp-photo-frame{position:relative;height:clamp(320px,40vw,500px);border-radius:28px;overflow:hidden;background:linear-gradient(135deg,#34D399,#065F46);box-shadow:0 40px 80px -36px rgba(11,31,23,.5)}
+.lp-photo-frame img{width:100%;height:100%;object-fit:cover;display:block}
+.lp-glass{position:absolute;z-index:2;display:flex;align-items:center;gap:14px;padding:14px 20px 14px 14px;border-radius:18px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 18px 40px -14px rgba(11,31,23,.35);animation:lpFloat 7s ease-in-out infinite;max-width:330px}
+.lp-glass .ic{width:46px;height:46px;flex:none;border-radius:12px;background:#D1FAE5;color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:19px}
+.lp-glass b{display:block;color:#0B1F17;font-size:16px;line-height:1.25}.lp-glass small{display:block;color:#5F6F67;font-size:14px;margin-top:2px}
+.lp-g1{right:-18px;top:0}.lp-g2{left:-26px;bottom:40px;animation-delay:-2.5s}.lp-g3{right:24px;bottom:-6px;animation-delay:-5s}
+.lp-photo .lp-credit{right:20px;bottom:auto;top:40px;color:#fff;background:rgba(0,0,0,.35);padding:3px 9px;border-radius:999px;z-index:2}
+.lp-photo .lp-credit{top:44px;bottom:auto;left:18px;right:auto}
+.lp-about{background:#fff;padding:96px 0}
+.lp-about-grid{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.lp-about-ph{position:relative;height:clamp(300px,36vw,460px);border-radius:28px;overflow:hidden;background:linear-gradient(135deg,#34D399,#065F46)}
+.lp-about-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.lp-credit-in{position:absolute;left:16px;bottom:14px;right:auto;color:#fff;background:rgba(0,0,0,.35);padding:3px 9px;border-radius:999px;font-size:11px}
+.lp-kicker{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--primary);margin-bottom:12px}
+.lp-about .lp-h2{color:#0B1F17;font-size:clamp(30px,3.6vw,48px);margin-bottom:20px}
+.lp-about p{color:#4B5B53;font-size:17px}
+.lp-checks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}.lp-checks li{display:flex;gap:10px;align-items:center;font-weight:600;color:#0B1F17}.lp-checks i{color:var(--primary)}
+/* Vrai site (connecté) */
+.shop-top{background:linear-gradient(135deg,#064E3B,#065F46);color:#fff;padding:34px 0}
+.shop-top-in{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.shop-top h1{color:#fff;font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;margin:0 0 4px}.shop-top p{color:#D1FAE5;margin:0;max-width:560px}
+.shop-search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 6px 6px 18px;flex:1;max-width:520px;min-width:260px;box-shadow:0 14px 30px -14px rgba(0,0,0,.4)}
+.shop-search i{color:#6B7280}.shop-search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;min-width:0;background:transparent;padding:8px 0}
+.shop-search .btn{border-radius:999px}
+.shop-sell{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:18px;padding:20px 24px}
+.shop-sell b{display:block;font-size:18px;color:#064E3B}.shop-sell span{color:#4B5B53}
+.nav-login{gap:8px}.nav-login svg{width:18px;height:18px;background:#fff;border-radius:50%;padding:2px}
+.contact-mail .btn-lg{min-height:54px}
+@media (max-width:900px){
+  .lp-photo{padding:20px 0 30px}.lp-photo-frame{height:300px;border-radius:22px}
+  .lp-glass{padding:10px 14px 10px 10px;gap:10px;max-width:250px}.lp-glass .ic{width:38px;height:38px;font-size:16px}.lp-glass b{font-size:14px}.lp-glass small{font-size:12px}
+  .lp-g1{right:-6px;top:0}.lp-g2{left:-6px;bottom:44px}.lp-g3{display:none}
+  .lp-about{padding:64px 0}.lp-about-grid{grid-template-columns:1fr;gap:30px}
+  .shop-top{padding:22px 0}.shop-search{min-width:0;width:100%;max-width:none}
+  .nav-login{padding:8px 12px;font-size:13px}.nav-login svg{width:16px;height:16px}
+}
+@media (prefers-reduced-motion:reduce){.lp-glass{animation:none}}
 </style>
 </head>
 <body>
@@ -1937,7 +1976,12 @@ const Cloud = {
   },
   mergeCol(key, server) {
     const d = Store.data, byId = new Map(d[key].map(x => [x.id, x])), seen = new Set(), out = [];
-    server.forEach(({ id, o }) => { o.id = id; seen.add(id); out.push(this.applyPending(key + '/' + id, o, byId.get(id))); });
+    server.forEach(({ id, o }) => {
+      o.id = id; seen.add(id); const path = key + '/' + id, l = byId.get(id), s = this.snap[path];
+      /* Supprimé sur ce téléphone mais pas encore envoyé (et inchangé en ligne) : ne pas le faire revenir. */
+      if (!l && s && this.meId()) { const h = this.hashes(o), ks = Object.keys(h); if (ks.length === Object.keys(s).length && ks.every(k => h[k] === s[k])) return; }
+      out.push(this.applyPending(path, o, l));
+    });
     d[key].forEach(l => { if (seen.has(l.id)) return; const path = key + '/' + l.id; if (this.snap[path]) delete this.snap[path]; else out.push(l); });
     out.sort((a, b) => (b.createdAt || b.at || 0) - (a.createdAt || a.at || 0));
     d[key] = out;
@@ -2351,6 +2395,7 @@ function parseHash() {
   return { name: parts[0] || 'home', param: parts[1] || '', query: new URLSearchParams(query || '') };
 }
 const ROUTES = { home: viewHome, how: viewHome, about: viewHome, market: viewMarket, producers: viewProducers, producer: viewProducerProfile, pricing: viewMarket, contact: viewContact, faq: viewContact, login: viewLogin, register: viewRegister, cart: viewCart, dashboard: viewDashboard, admin: viewAdmin, ai: viewAI };
+const PUBLIC_ROUTES = ['home', 'how', 'about', 'login', 'register', 'contact', 'faq'];
 const TITLES = { home: 'Accueil', market: 'Marketplace', producers: 'Producteurs', pricing: 'Tarifs', contact: 'Contact', faq: 'FAQ', login: 'Connexion', register: 'Inscription', cart: 'Panier', dashboard: 'Tableau de bord', admin: 'Administration', ai: 'GreenFlow AI 2.0', how: 'Comment ça marche', about: 'À propos' };
 
 function render() {
@@ -2365,6 +2410,7 @@ function render() {
     if (!user) { SS.setItem('gf_after_login', location.hash); toast('Connexion administrateur requise.', 'info'); location.replace('#/login'); return; }
     if (user.role !== 'admin') { toast('Accès refusé : réservé aux administrateurs.', 'error'); location.replace('#/dashboard/overview'); return; }
   }
+  if (!user && ROUTES[r.name] && !PUBLIC_ROUTES.includes(r.name)) { SS.setItem('gf_after_login', location.hash); toast('Connectez-vous avec Google pour voir le marché, l\'IA et le panier.', 'info'); location.replace('#/login'); return; }
   const view = ROUTES[r.name] || viewNotFound;
   $('#app').innerHTML = view(r, user);
   document.body.dataset.route = r.name;
@@ -2388,8 +2434,8 @@ function renderWaFloat(r) {
 }
 function renderChrome() {
   const user = Auth.current(); const r = parseHash(); renderWaFloat(r);
-  const links = [['home', '#/', 'Accueil', 'fa-house'], ['market', '#/market', 'Marketplace', 'fa-store'], ['producers', '#/producers', 'Producteurs', 'fa-tractor'],
-    ['how', '#/how', 'Comment ça marche', 'fa-route'], ['about', '#/about', 'À propos', 'fa-circle-info'], ['ai', '#/ai', 'GreenFlow AI', 'fa-robot']];
+  const links = user ? [['home', '#/', 'Accueil', 'fa-house'], ['market', '#/market', 'Marché', 'fa-store'], ['producers', '#/producers', 'Producteurs', 'fa-tractor'], ['ai', '#/ai', 'GreenFlow AI', 'fa-robot']]
+    : [['home', '#/', 'Accueil', 'fa-house'], ['how', '#/how', 'Comment ça marche', 'fa-route'], ['about', '#/about', 'Qui sommes-nous', 'fa-circle-info'], ['contact', '#/contact', 'Contact', 'fa-envelope']];
   const active = n => r.name === n ? 'active' : '';
   const cartN = Cart.count(); const notifs = myNotifications(user); const unread = notifs.filter(n => !n.read).length;
   const dashLink = user ? (user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview') : '#/login';
@@ -2398,8 +2444,8 @@ function renderChrome() {
     ${brandHtml()}
     <nav class="nav-links" aria-label="Navigation principale">${links.filter(l => l[0] !== 'pricing').map(l => `<a href="${l[1]}" class="${active(l[0])}">${l[2]}</a>`).join('')}</nav>
     <div class="nav-actions">
-      <a href="#/cart" class="icon-btn" aria-label="Panier, ${cartN} article(s)"><i class="fa-solid fa-basket-shopping"></i>${cartN ? `<span class="dot-count">${cartN}</span>` : ''}</a>
-      ${user ? `
+      ${user ? `<a href="#/cart" class="icon-btn" aria-label="Panier, ${cartN} article(s)"><i class="fa-solid fa-basket-shopping"></i>${cartN ? `<span class="dot-count">${cartN}</span>` : ''}</a>
+      
       <div class="dropdown-wrap">
         <button class="icon-btn" data-action="toggle-dropdown" data-target="dd-notif" aria-label="Notifications, ${unread} non lue(s)"><i class="fa-regular fa-bell"></i>${unread ? `<span class="dot-count">${unread}</span>` : ''}</button>
         <div class="dropdown" id="dd-notif" role="menu">
@@ -2419,18 +2465,19 @@ function renderChrome() {
             <button data-action="logout"><i class="fa-solid fa-arrow-right-from-bracket"></i>Se déconnecter</button>
           </div>
         </div>
-      </div>` : `<a href="#/login" class="btn btn-ghost btn-sm hide-sm">Connexion</a><a href="#/register" class="btn btn-primary btn-sm hide-sm">S'inscrire</a>`}
+      </div>` : `<button class="btn btn-primary btn-sm nav-login" data-action="google-login">${GOOGLE_SVG}<span>Se connecter</span></button>`}
       <button class="icon-btn hamburger" data-action="toggle-menu" aria-label="Ouvrir le menu" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
     </div>
   </div>
   <div class="mobile-drawer"><nav aria-label="Menu mobile">
     ${links.map(l => `<a href="${l[1]}" class="${active(l[0])}"><i class="fa-solid ${l[3]}"></i>${l[2]}</a>`).join('')}
-    <a href="#/contact" class="${active('contact')}"><i class="fa-solid fa-envelope"></i>Contact</a><a href="#/faq" class="${active('faq')}"><i class="fa-solid fa-circle-info"></i>FAQ</a>
+    ${user ? `<a href="#/contact" class="${active('contact')}"><i class="fa-solid fa-envelope"></i>Contact</a>` : ''}<a href="#/faq" class="${active('faq')}"><i class="fa-solid fa-circle-question"></i>FAQ</a>
     ${user ? `<a href="${dashLink}"><i class="fa-solid fa-gauge"></i>Tableau de bord</a><a href="#/" data-action="logout"><i class="fa-solid fa-arrow-right-from-bracket"></i>Se déconnecter</a>`
-      : `<div class="row mt-2"><a href="#/login" class="btn btn-outline" style="flex:1">Connexion</a><a href="#/register" class="btn btn-primary" style="flex:1">S'inscrire</a></div>`}
+      : `<div class="row mt-2"><button class="btn btn-google btn-block" data-action="google-login">${GOOGLE_SVG}Se connecter avec Google</button></div><a href="#/register?role=producer"><i class="fa-solid fa-tractor"></i>Devenir vendeur</a>`}
   </nav></div>`;
-  $('#bottomnav').innerHTML = [['home', '#/', 'Accueil', 'fa-house'], ['market', '#/market', 'Marché', 'fa-store'], ['ai', '#/ai', 'IA', 'fa-robot'], ['cart', '#/cart', 'Panier', 'fa-basket-shopping'],
-    [user ? (user.role === 'admin' ? 'admin' : 'dashboard') : 'login', dashLink, user ? 'Compte' : 'Connexion', 'fa-user']]
+  $('#bottomnav').innerHTML = (user ? [['home', '#/', 'Accueil', 'fa-house'], ['market', '#/market', 'Marché', 'fa-store'], ['ai', '#/ai', 'IA', 'fa-robot'], ['cart', '#/cart', 'Panier', 'fa-basket-shopping'],
+    [user.role === 'admin' ? 'admin' : 'dashboard', dashLink, 'Compte', 'fa-user']]
+    : [['home', '#/', 'Accueil', 'fa-house'], ['how', '#/how', 'Comment', 'fa-route'], ['contact', '#/contact', 'Contact', 'fa-envelope'], ['login', '#/login', 'Connexion', 'fa-user']])
     .map(l => `<a href="${l[1]}" class="${r.name === l[0] ? 'active' : ''}"><i class="fa-solid ${l[3]}"></i>${l[2]}${l[0] === 'cart' && cartN ? `<span class="dot-count">${cartN}</span>` : ''}</a>`).join('');
   renderFooter();
 }
@@ -2443,19 +2490,19 @@ function renderFooter() {
   <div class="container">
     <div class="footer-grid">
       <div>${brandHtml(false)}
-        <p class="mt-2" style="max-width:340px">Connecter les producteurs. Dynamiser l'agriculture. La marketplace qui relie directement producteurs et acheteurs à Douala et dans tout le Cameroun.</p>
+        <p class="mt-2" style="max-width:340px">GreenFlow achète directement dans les champs des villages et livre à Douala, moins cher qu'au marché. Paiement à la livraison.</p>
         ${socials.length ? `<div class="socials">${socials.map(x => `<a class="social-a" href="${esc(safeUrl(so[x[0]]))}" target="_blank" rel="noopener" aria-label="${x[2]}"><button tabindex="-1"><i class="fa-brands ${x[1]}"></i></button></a>`).join('')}</div>` : ''}
       </div>
-      <div><h4>Plateforme</h4><ul><li><a href="#/market">Marketplace</a></li><li><a href="#/producers">Producteurs</a></li><li><a href="#/how">Comment ça marche</a></li><li><a href="#/ai">GreenFlow AI 2.0</a></li></ul></div>
-      <div><h4>Entreprise</h4><ul><li><a href="#/about">À propos</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir producteur</a></li></ul></div>
+      <div><h4>Plateforme</h4><ul>${Auth.current() ? '<li><a href="#/market">Marché</a></li><li><a href="#/producers">Producteurs</a></li><li><a href="#/ai">GreenFlow AI</a></li>' : '<li><a href="#/login">Se connecter</a></li>'}<li><a href="#/how">Comment ça marche</a></li></ul></div>
+      <div><h4>Entreprise</h4><ul><li><a href="#/about">Qui sommes-nous</a></li><li><a href="#/contact">Contact</a></li><li><a href="#/faq">FAQ</a></li><li><a href="#/register?role=producer">Devenir vendeur</a></li></ul></div>
       <div><h4>Contact</h4><ul>
         ${c.address ? `<li><i class="fa-solid fa-location-dot"></i>&nbsp; ${esc(c.address)}</li>` : ''}
         ${normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.phone)}"><i class="fa-solid fa-phone"></i>&nbsp; ${fmtPhone(normPhone(c.phone))}</a></li>` : ''}
         ${normPhone(c.whatsapp) && normPhone(c.whatsapp) !== normPhone(c.phone) ? `<li><a href="tel:+${normPhone(c.whatsapp)}"><i class="fa-solid fa-mobile-screen"></i>&nbsp; ${fmtPhone(normPhone(c.whatsapp))}</a></li>` : ''}
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
-        <li><a href="#/contact"><i class="fa-solid fa-paper-plane"></i>&nbsp; Envoyer un message</a></li></ul></div>
+        <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Connecting Farmers. Empowering Agriculture.</span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine.</span></div>
   </div>`;
 }
 
@@ -2494,13 +2541,21 @@ function producerStats(uid) {
 }
 
 /* ---------- ACCUEIL ---------- */
-function viewHome() {
+function viewHome(r, user) {
+  if (!user || (r && (r.name === 'how' || r.name === 'about'))) return `${landingTop()}${landingFeatures()}${landingFinal()}`;
+  return viewShop(user);
+}
+/* Le vrai site, une fois connecté : pas de publicité, directement les produits. */
+function viewShop(user) {
   const featured = sortedForHome().slice(0, 8);
   const pubs = Store.publicProducts();
+  const fresh = pubs.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
   const producers = Store.producers().map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => b.s.views - a.s.views).slice(0, 4);
-  const latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
-  return `
-  ${landingTop()}
+  const first = esc(((user.name || '').split(' ')[0]) || '');
+  return `<section class="shop-top"><div class="container shop-top-in">
+      <div><h1>Bonjour ${first}</h1><p>Produits frais des champs de nos villages, moins chers qu'au marché. ${deliveryText()}.</p></div>
+      <form class="shop-search" data-form="home-search" role="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" placeholder="Tomates, plantain, poisson…" aria-label="Rechercher un produit" autocomplete="off"><button class="btn btn-primary" type="submit">Rechercher</button></form>
+    </div></section>
 
   <section class="section tight">
     <div class="container">
@@ -2510,18 +2565,20 @@ function viewHome() {
   </section>
 
   ${homeBasketHtml()}
-  ${(() => { const pl = Store.publicProducts().filter(p => { const u = Store.user(p.producerId); return u && u.plantation; }).slice(0, 4); return pl.length ? `<section class="section tight"><div class="container">
+  ${(() => { const pl = pubs.filter(p => { const u = Store.user(p.producerId); return u && u.plantation; }).slice(0, 4); return pl.length ? `<section class="section tight"><div class="container">
       <div class="section-head"><div><span class="kicker"><i class="fa-solid fa-leaf"></i> Plantation GreenFlow</span><h2>De notre plantation</h2><p>Produits de la plantation familiale GreenFlow, récoltés et livrés par notre équipe.</p></div></div>
       <div class="grid-products">${pl.map(productCard).join('')}</div></div></section>` : ''; })()}
 
   <section class="section tight">
     <div class="container">
-      <div class="section-head"><div><span class="kicker">Sélection</span><h2>Produits populaires</h2><p>Les produits les plus vus et les plus aimés en ce moment.</p></div><a href="#/market" class="btn btn-ghost">Ouvrir la marketplace <i class="fa-solid fa-arrow-right"></i></a></div>
-      ${featured.length ? `<div class="grid-products">${featured.map(productCard).join('')}</div>` : emptyState('fa-seedling', 'Aucun produit pour le moment', 'Les premiers producteurs inscrits apparaîtront ici.', '<button class="btn btn-primary" data-action="become-producer">Publier le premier produit</button>')}
+      <div class="section-head"><div><span class="kicker">Sélection</span><h2>Produits populaires</h2><p>Les produits les plus vus et les plus aimés en ce moment.</p></div><a href="#/market" class="btn btn-ghost">Ouvrir le marché <i class="fa-solid fa-arrow-right"></i></a></div>
+      ${featured.length ? `<div class="grid-products">${featured.map(productCard).join('')}</div>` : emptyState('fa-seedling', 'Aucun produit pour le moment', 'Les premiers produits publiés apparaîtront ici.', user.role === 'admin' ? '' : '<button class="btn btn-primary" data-action="become-producer">Publier le premier produit</button>')}
     </div>
   </section>
 
-  ${landingFeatures()}
+  ${fresh.length >= 2 && pubs.length > 8 ? `<section class="section tight"><div class="container">
+      <div class="section-head"><div><span class="kicker">Nouveautés</span><h2>Arrivés récemment</h2></div><a href="#/market" class="btn btn-ghost">Tout voir <i class="fa-solid fa-arrow-right"></i></a></div>
+      <div class="grid-products">${fresh.map(productCard).join('')}</div></div></section>` : ''}
 
   ${producers.length ? `<section class="section tight"><div class="container">
       <div class="section-head"><div><span class="kicker">Producteurs</span><h2>Ils vendent sur GreenFlow</h2></div><a href="#/producers" class="btn btn-ghost">Tous les producteurs <i class="fa-solid fa-arrow-right"></i></a></div>
@@ -2530,26 +2587,7 @@ function viewHome() {
           <span style="min-width:0"><b style="display:block">${esc(u.farmName)}</b><span class="xs muted">${plural(s.products, 'produit', 'produits')} · ${num(s.views)} vues</span></span>
           ${isSpark(u) ? '<span class="badge spark" style="margin-left:auto">Spark</span>' : ''}</a>`).join('')}</div>
     </div></section>` : ''}
-
-  <section class="section alt textured" id="about">
-    <div class="container about-grid">
-      <div class="about-img">${img(onlinePhoto('farm'), 'Champs cultivés au Cameroun (photo d\'illustration)', 'field')}</div>
-      <div>
-        <span class="kicker">À propos de GreenFlow</span>
-        <h2 style="font-size:clamp(24px,3vw,34px)">Conçu à Douala pour l'agriculture camerounaise</h2>
-        <p class="muted">Les produits agricoles passent souvent par plusieurs intermédiaires avant d'arriver chez l'acheteur final. Chaque étape augmente le prix, réduit le revenu du producteur et retarde l'arrivée des produits frais.</p>
-        <p class="muted">GreenFlow permet aux producteurs de publier leur récolte et aux clients de la commander. Notre équipe récupère les produits chez le vendeur et les livre à Douala : le client paie à la livraison, le vendeur est payé par GreenFlow.</p>
-        <div class="values">
-          <div class="value"><i class="fa-solid fa-scale-balanced"></i><span><b>Prix justes</b><span>Le producteur fixe son prix.</span></span></div>
-          <div class="value"><i class="fa-solid fa-leaf"></i><span><b>Fraîcheur</b><span>Des circuits plus courts.</span></span></div>
-          <div class="value"><i class="fa-solid fa-eye"></i><span><b>Transparence</b><span>Savoir qui produit.</span></span></div>
-          <div class="value"><i class="fa-solid fa-mobile-screen"></i><span><b>Mobile d'abord</b><span>Pensé pour Android.</span></span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  ${landingFinal()}`;
+  ${user.role === 'buyer' ? `<section class="section tight"><div class="container"><div class="shop-sell"><div><b>Vous cultivez, élevez ou pêchez ?</b><span>Vendez aussi vos produits sur GreenFlow : nous venons les chercher chez vous.</span></div><button class="btn btn-primary" data-action="become-producer">Devenir vendeur</button></div></div></section>` : ''}`;
 }
 
 /* ---------- MARKETPLACE ---------- */
@@ -2772,33 +2810,29 @@ function lpCta(u) {
 }
 function lpPh(key, w, cls = '') { const s = onlinePhoto(key, w); return s ? `<img class="${cls}" src="${s}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : ''; }
 function landingTop() {
-  const u = Auth.current(), cm = commerce(), z = esc(cm.zone || 'Douala');
+  const u = Auth.current(), cm = commerce(), z = esc(cm.zone || 'Douala'), pubs = Store.publicProducts(), n = pubs.length, latest = pubs.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
   return `<section class="lp-hero"><div class="container lp-hero-grid">
     <div class="lp-hero-text">
       <span class="lp-eyebrow rv"><i class="fa-solid fa-location-dot"></i>${z}, Cameroun</span>
-      <h1 class="lp-h1 rv">Le marché frais de ${z}, livré chez vous</h1>
-      <p class="lp-lead rv">Bien plus qu'une boutique en ligne : GreenFlow relie les producteurs camerounais aux familles, restaurants et boutiques. Vous commandez, nous récupérons chez le producteur et nous livrons. Vous payez à la livraison.</p>
+      <h1 class="lp-h1 rv">Le frais des villages, moins cher qu'au marché</h1>
+      <p class="lp-lead rv">GreenFlow achète directement dans les champs des villages et vous revend moins cher qu'au marché. Vous commandez en ligne, nous livrons chez vous à ${z}. Vous payez à la livraison.</p>
       <div class="lp-cta-card rv">
         <p class="lp-cta-t">${u ? 'Bon retour sur GreenFlow' : 'Inscription gratuite, en un geste'}</p>
         <p class="lp-cta-s">${deliveryText()}</p>
         <div class="lp-cta-row">${lpCta(u)}</div>
       </div>
     </div>
-    <div class="lp-mock rv" role="img" aria-label="Aperçu de GreenFlow (photos d'illustration)">
-      <svg class="lp-orbit" viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><path d="M10 290 C 120 30, 470 -10, 590 210"/><path d="M6 390 C 200 520, 460 500, 596 320"/></svg>
-      <div class="lp-win">
-        <div class="lp-win-bar"><span class="lp-dots"><i></i><i></i><i></i></span><b>greenflow</b><span class="lp-win-ic"><i class="fa-solid fa-magnifying-glass"></i><i class="fa-regular fa-user"></i><i class="fa-solid fa-basket-shopping"></i></span></div>
-        <div class="lp-win-hero">${lpPh('basket', 900, 'kb')}<div class="lp-win-cap"><b>GreenFlow</b><small>Du champ à votre cuisine</small></div></div>
-        <div class="lp-win-row">${['fruits', 'legumes', 'poisson', 'tubercules'].map(k => `<span>${lpPh(k, 260)}</span>`).join('')}</div>
-      </div>
-      <div class="lp-float"><span class="lp-float-ph">${lpPh('fruits', 320)}</span><div class="lp-qty"><span>−</span><b>1</b><span>+</span></div><div class="lp-add"><i class="fa-solid fa-cart-shopping"></i></div></div>
-      <div class="lp-pill"><i class="fa-solid fa-truck-fast"></i>Livré par GreenFlow</div>
-      <span class="lp-credit">Photos d'illustration</span>
+    <div class="lp-photo rv">
+      <div class="lp-photo-frame">${lpPh('basket', 1200, 'kb')}</div>
+      <div class="lp-glass lp-g1"><span class="ic"><i class="fa-solid fa-tractor"></i></span><span><b>Direct des champs des villages</b><small>Moins cher qu'au marché</small></span></div>
+      <div class="lp-glass lp-g2"><span class="ic"><i class="fa-solid fa-seedling"></i></span><span>${n ? `<b>${plural(n, 'produit disponible', 'produits disponibles')}</b><small>Dernier ajout : ${esc(latest.name)}</small>` : '<b>Paiement à la livraison</b><small>En espèces, au livreur GreenFlow</small>'}</span></div>
+      <div class="lp-glass lp-g3"><span class="ic"><i class="fa-solid fa-truck-fast"></i></span><span><b>Livré chez vous</b><small>${deliveryText().split(',')[0].replace(/^Livraison /, '')}</small></span></div>
+      <span class="lp-credit">Photo d'illustration</span>
     </div>
   </div></section>
   <section class="lp-word" aria-label="GreenFlow, du champ à votre cuisine"><div class="container">
     <div class="lp-word-txt" aria-hidden="true" style="background-image:url('${onlinePhoto('field', 1600)}'),linear-gradient(120deg,#34D399,#065F46)">GreenFlow</div>
-    <p class="lp-word-sub rv">Du champ à votre cuisine.</p>
+    <p class="lp-word-sub rv">Du champ du village à votre cuisine.</p>
   </div></section>`;
 }
 function lpStat(n, suf, title, text) { return `<div class="lp-stat rv"><b data-count="${n}" data-suf="${suf}">${num(n)}${suf}</b><span>${title}</span><small>${text}</small></div>`; }
@@ -2812,19 +2846,26 @@ function landingFeatures() {
           <div class="lp-r-line"><span>Sous-total</span><span>${fcfa(sub)}</span></div><div class="lp-r-line"><span>Livraison</span><span>${fcfa(fee)}</span></div><div class="lp-r-line lp-r-tot"><span>Total</span><span>${fcfa(sub + fee)}</span></div>
           <div class="lp-r-btn">Payer à la livraison</div></div></div>
         <h3>Paiement à la livraison</h3><p>Vous voyez vos produits avant de payer, en espèces, au livreur GreenFlow. Aucune carte bancaire.</p></article>
-      <article class="lp-card rv"><div class="lp-vis">${lpPh('farm', 700, 'kb')}<div class="lp-tag lp-tag-a"><i class="fa-solid fa-tractor"></i>Récupéré chez le producteur</div><div class="lp-tag lp-tag-b"><i class="fa-solid fa-camera"></i>Publié depuis un téléphone</div></div>
-        <h3>Nous venons chercher chez vous</h3><p>Vendeurs : publiez vos produits avec votre téléphone. GreenFlow trouve les clients, récupère chez vous et livre.</p></article>
+      <article class="lp-card rv"><div class="lp-vis">${lpPh('farm', 700, 'kb')}<div class="lp-tag lp-tag-a"><i class="fa-solid fa-tractor"></i>Acheté au village</div><div class="lp-tag lp-tag-b"><i class="fa-solid fa-tags"></i>Moins cher qu'au marché</div></div>
+        <h3>Direct des champs des villages</h3><p>Nous achetons les récoltes directement aux cultivateurs, sans intermédiaires. C'est pour ça que nos prix sont plus bas qu'au marché.</p></article>
       <article class="lp-card rv"><div class="lp-vis lp-vis-ring">${lpPh('field', 700, 'kb lp-dim')}
         <svg class="lp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg"/></svg>
         <div class="lp-ring-t">${many ? '<small>dès</small>' : ''}<b>${fcfa(fee)}</b><small>la livraison à ${z}</small></div></div>
         <h3>Livraison partout à ${z}</h3><p>${cm.freeFrom > 0 ? `Offerte dès ${fcfa(cm.freeFrom)} d'achat. ` : ''}Suivez chaque commande, de « en attente » à « livrée ».</p></article>
     </div></div></section>
-  <section class="lp-quote"><div class="container"><blockquote class="rv">« Du champ à votre cuisine, sans intermédiaires inutiles : le producteur fixe son prix, vous payez à la livraison. »</blockquote><p class="lp-quote-by rv"><b>La promesse GreenFlow</b><span>${z}, Cameroun</span></p></div></section>
+  <section class="lp-quote"><div class="container"><blockquote class="rv">« Nous achetons directement dans les champs des villages et nous revendons moins cher qu'au marché. Le cultivateur est payé, et vous payez moins. »</blockquote><p class="lp-quote-by rv"><b>La promesse GreenFlow</b><span>${z}, Cameroun</span></p></div></section>
+  <section class="lp-about" id="about"><div class="container lp-about-grid">
+    <div class="lp-about-ph rv">${lpPh('field', 1000, 'kb')}<span class="lp-credit lp-credit-in">Photo d'illustration</span></div>
+    <div class="rv"><span class="lp-kicker">Qui sommes-nous ?</span><h2 class="lp-h2">Une équipe de ${z} qui va chercher le frais au village</h2>
+      <p>Au marché, les produits passent par plusieurs revendeurs : à chaque étape, le prix monte. GreenFlow va directement dans les champs des villages, achète au cultivateur et livre en ville.</p>
+      <p>Résultat : des produits plus frais, moins chers qu'au marché, et un revenu juste pour ceux qui cultivent. Les agriculteurs, éleveurs et pêcheurs peuvent aussi vendre eux-mêmes sur GreenFlow.</p>
+      <ul class="lp-checks"><li><i class="fa-solid fa-circle-check"></i>Acheté au village, sans intermédiaires</li><li><i class="fa-solid fa-circle-check"></i>Livré chez vous à ${z}</li><li><i class="fa-solid fa-circle-check"></i>Payé à la livraison, en espèces</li></ul></div>
+  </div></section>
   <section class="lp-stats"><div class="container">
     <h2 class="lp-h2 rv">La place de marché agricole<br>de ${z}</h2>
     <div class="lp-stat-grid">
       ${lpStat(cm.commissionPct, ' %', 'de commission seulement', 'Payée par le vendeur, uniquement sur ce qui est vendu et livré.')}
-      ${lpStat(0, ' FCFA', "pour s'inscrire", 'Acheteurs et vendeurs, sans abonnement.')}
+      ${lpStat(0, ' FCFA', "pour s'inscrire", 'Connexion avec Google, sans abonnement.')}
       ${lpStat(fee, ' FCFA', many ? 'la livraison, selon le quartier' : 'la livraison', `Partout à ${z}, payée à la livraison.`)}
       ${cm.freeFrom > 0 ? lpStat(cm.freeFrom, ' FCFA', 'et la livraison est offerte', "À partir de ce montant d'achat.") : ''}
     </div></div></section>`;
@@ -2932,7 +2973,8 @@ function viewPricing() {
 
 /* ---------- CONTACT + FAQ ---------- */
 const FAQ = [
-  ["Qu'est-ce que GreenFlow ?", 'Une marketplace agricole basée à Douala qui relie directement les producteurs (agriculteurs, coopératives, pêcheurs, éleveurs) aux acheteurs (familles, restaurants, commerçants, grossistes).'],
+  ["Qu'est-ce que GreenFlow ?", "Une entreprise de Douala qui achète les produits agricoles directement dans les champs des villages et les revend moins cher qu'au marché, livrés chez vous. Les agriculteurs, éleveurs et pêcheurs peuvent aussi vendre leurs produits sur GreenFlow."],
+  ['Pourquoi est-ce moins cher qu\'au marché ?', "GreenFlow achète directement aux cultivateurs, dans les champs des villages, sans passer par plusieurs revendeurs. Moins d'intermédiaires, donc des prix plus bas pour vous et un revenu juste pour le cultivateur."],
   ['Comment passer une commande ?', "Ajoutez des produits au panier, indiquez où livrer et confirmez. Le vendeur confirme que les produits sont prêts, GreenFlow les récupère chez lui et vous les livre. Vous suivez chaque étape dans votre tableau de bord."],
   ['Comment se passe le paiement ?', "Vous payez GreenFlow à la livraison, en espèces, après avoir vu vos produits. Le prix affiché comprend les produits ; la livraison s'ajoute selon le tarif indiqué. Le paiement Mobile Money en ligne arrivera bientôt."],
   ['Comment le vendeur est-il payé ?', "Après la livraison, GreenFlow paie le vendeur : le montant de la vente moins la commission GreenFlow. Le vendeur voit chaque montant dans « Historique des ventes »."],
@@ -2948,15 +2990,11 @@ function viewContact() {
   const items = [[c.address, 'fa-location-dot', 'Adresse', esc(c.address)], [normPhone(c.phone), 'fa-phone', 'Téléphone', `<a href="tel:+${normPhone(c.phone)}">${fmtPhone(normPhone(c.phone))}</a>`], [normPhone(c.whatsapp), 'fa-mobile-screen', 'Mobile / WhatsApp', `<a href="tel:+${normPhone(c.whatsapp)}">${fmtPhone(normPhone(c.whatsapp))}</a>`], [c.hours, 'fa-clock', 'Horaires', esc(c.hours)]].filter(x => x[0]);
   return `<div class="page-head textured"><div class="container"><div class="crumbs"><a href="#/">Accueil</a> / Contact</div><h1>Contactez-nous</h1><p>Nous sommes là pour aider producteurs et acheteurs.</p></div></div>
   <div class="container section tight"><div class="grid-2e">
-    <div class="card card-pad"><h2 class="card-title">Envoyer un message</h2>
-      <p class="small muted">Écrivez directement ici : votre message arrive tout de suite chez l'équipe GreenFlow, qui vous répond par email.</p>
-      <form data-form="contact" novalidate><div class="form-grid">
-        <div class="field"><label for="c-name">Nom <span class="req">*</span></label><input id="c-name" name="name" value="${u ? esc(u.name || '') : ''}" maxlength="60" autocomplete="name"></div>
-        <div class="field"><label for="c-email">Email <span class="req">*</span></label><input id="c-email" name="email" type="email" value="${u && isEmail(u.email || '') ? esc(u.email) : ''}" autocomplete="email"></div>
-        <div class="field full"><label for="c-subject">Sujet <span class="req">*</span></label><select id="c-subject" name="subject"><option value="">Choisir un sujet</option><option>Acheter des produits</option><option>Vendre sur GreenFlow</option><option>Partenariat</option><option>Autre</option></select></div>
-        <div class="field full"><label for="c-msg">Message <span class="req">*</span></label><textarea id="c-msg" name="message" maxlength="1000" placeholder="Comment pouvons-nous vous aider ?"></textarea></div>
-      </div><button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-paper-plane"></i>Envoyer</button>
-      <p class="xs muted mt-1 mb-0">Envoi en ligne, sans ouvrir votre messagerie.</p></form></div>
+    <div class="card card-pad contact-mail"><h2 class="card-title">Écrivez-nous</h2>
+      <p class="muted">Une question, une grosse commande, un partenariat ? Envoyez-nous un email : l'équipe GreenFlow vous répond rapidement.</p>
+      <a class="btn btn-primary btn-block btn-lg" href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>Envoyer un email à GreenFlow</a>
+      ${normPhone(c.whatsapp) ? `<a class="btn btn-outline btn-block mt-1" target="_blank" rel="noopener" href="${waLink(normPhone(c.whatsapp), 'Bonjour GreenFlow, ')}"><i class="fa-solid fa-comment-dots"></i>Écrire sur WhatsApp</a>` : ''}
+      <p class="xs muted mt-2 mb-0">Le bouton ouvre votre application email avec notre adresse déjà remplie.</p></div>
     <div class="card card-pad"><h2 class="card-title">Coordonnées</h2>
       ${items.map((x, i) => `<div class="contact-item" ${i === items.length - 1 ? 'style="border:0"' : ''}><span class="ic"><i class="fa-solid ${x[1]}"></i></span><span><b>${x[2]}</b><br><span class="muted small">${x[3]}</span></span></div>`).join('')}
     </div>
@@ -4088,7 +4126,7 @@ function deleteProductData(ids) {
 function afterLogin(user) {
   const next = SS.getItem('gf_after_login'); SS.removeItem('gf_after_login');
   toast(`Bienvenue, ${user.name.split(' ')[0]} !`); UI.aiConv = null;
-  go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : (user.role === 'admin' ? '#/admin/overview' : '#/dashboard/overview'));
+  go(next && !(next.startsWith('#/admin') && user.role !== 'admin') ? next : (user.role === 'admin' ? '#/admin/overview' : '#/'));
 }
 
 async function handleVideo(f) {
@@ -4520,6 +4558,7 @@ const Forms = {
     notifyAdmins('Nouveau signalement', `« ${p.name} » a été signalé : ${f.elements.reason.value}.`, '#/admin/reports', 'fa-flag');
     Store.save(); closeModal(); toast('Merci, votre signalement a été transmis.');
   },
+  'home-search'(f) { UI.market.q = (f.elements.q.value || '').trim(); UI.market.page = 1; go('#/market'); },
   async contact(f) {
     if (!await validate(f, { name: [V.req(), V.len(2, 60)], email: [V.req(), V.email], subject: [V.req('Choisissez un sujet.')], message: [V.req(), V.len(10, 1000)] })) return;
     const el = f.elements;
