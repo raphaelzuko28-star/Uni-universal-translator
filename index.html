@@ -1247,7 +1247,8 @@ function baseData() {
       social: { facebook: '', instagram: '', linkedin: '', tiktok: '' },
       payment: { momo: '', om: '', name: '' },
       commerce: Object.assign({}, COMMERCE_DEFAULT),
-      auth: { firebaseKey: '', projectId: '' }
+      auth: { firebaseKey: '', projectId: '' },
+      mail: Object.assign({}, MAIL_DEFAULT)
     }
   };
 }
@@ -1292,6 +1293,7 @@ const Store = {
     d.settings.social = Object.assign(baseData().settings.social, d.settings.social || {});
     d.settings.payment = Object.assign(baseData().settings.payment, d.settings.payment || {});
     d.settings.auth = Object.assign({ firebaseKey: '', projectId: '' }, d.settings.auth || {});
+    d.settings.mail = Object.assign({}, MAIL_DEFAULT, d.settings.mail && typeof d.settings.mail === 'object' ? d.settings.mail : {});
     const cm = Object.assign({}, COMMERCE_DEFAULT, d.settings.commerce || {});
     if (!(cm.v >= 2)) { if (!Number(cm.freeFrom)) cm.freeFrom = COMMERCE_DEFAULT.freeFrom; cm.v = 2; }
     ['commissionPct', 'deliveryFee', 'freeFrom', 'minOrder'].forEach(k => { cm[k] = Math.max(0, Number(cm[k]) || 0); }); cm.commissionPct = Math.min(cm.commissionPct, 90);
@@ -1781,6 +1783,7 @@ const Cloud = {
     d.mode = this.owner ? 'live' : 'new';
     Store.repair(); Store.saveLocal(); this.saveSnap();
     this.status = 'ok'; this.lastErr = ''; this.lastSync = Date.now();
+    setTimeout(() => Mailer.process(), 0);
     return fp() !== before;
   },
   applyPending(path, o, l) {
@@ -1927,6 +1930,8 @@ const Auth = {
       const par = userByRefCode(parrainCode);
       if (par && par.id !== u.id) { u.referredBy = par.id; notify(par.id, 'Nouveau filleul', `${u.name} s'est inscrit avec votre code. Quand il aura reçu sa première commande, votre prochaine livraison sera offerte.`, '#/dashboard/profile', 'fa-user-plus'); }
       notifyAdmins('Nouvel inscrit', `${u.name} a rejoint GreenFlow avec son compte Google.`, '#/admin/users', 'fa-user-plus');
+      Mailer.send(em, 'Bienvenue sur GreenFlow !', [`Bonjour ${u.name},`, '', 'Bienvenue sur GreenFlow, la marketplace agricole de Douala !', 'Commandez des produits frais, livrés chez vous et payés à la livraison. Pensez à ajouter votre téléphone dans votre profil.', Mailer.link('#/'), '', '— L\'équipe GreenFlow']);
+      Mailer.toAdmin(`Nouvel inscrit : ${u.name}`, [`${u.name} vient de s'inscrire avec son compte Google.`, `Email : ${em}`, Mailer.link('#/admin/users')]);
       notify(u.id, 'Bienvenue sur GreenFlow !', 'Explorez la marketplace et commandez des produits frais. Ajoutez votre téléphone dans votre profil pour la livraison.', '#/market', 'fa-leaf');
     }
     if (u.status !== 'active') { Cloud.clearTok(); return { error: 'Ce compte a été suspendu par un administrateur.' }; }
@@ -2023,6 +2028,66 @@ const Favs = {
 };
 function shortId(id) { return String(id).replace(/^o_/, '').slice(-6).toUpperCase(); }
 function statusBadge(s) { const m = STATUS_META[s] || { label: s, cls: '', icon: 'fa-circle' }; return `<span class="badge ${m.cls}"><i class="fa-solid ${m.icon}"></i>${m.label}</span>`; }
+/* =========================================================================
+   EMAILS AUTOMATIQUES — envoyés depuis le Gmail de GreenFlow par EmailJS.
+   Les identifiants EmailJS (service, modèle, clé publique) sont publics par conception :
+   aucune clé secrète ici. Le modèle EmailJS utilise {{to_email}}, {{subject}}/{{title}} et {{message}}.
+   Les emails aux vendeurs et aux clients partent du téléphone de l'administrateur
+   (lui seul connaît leurs adresses, qui restent privées).
+   ========================================================================= */
+const MAIL_DEFAULT = { on: true, service: 'service_6xfixqh', template: 'template_nl11jp9', publicKey: 'OE50a4XwqtR56Oqv7', toAdmin: true, toBuyer: true, toSeller: true };
+function mailCfg() { return Object.assign({}, MAIL_DEFAULT, ((Store.data && Store.data.settings) || {}).mail || {}); }
+const Mailer = {
+  lastErr: '', lastOk: 0, busy: new Set(),
+  ready() { const c = mailCfg(); return !!(c.on && c.service && c.template && c.publicKey) && /^https?:$/.test(location.protocol); },
+  link(h) { return location.href.split('#')[0] + h; },
+  async send(to, subject, lines, force) {
+    if (!(force ? /^https?:$/.test(location.protocol) : this.ready()) || !isEmail(to || '')) return false;
+    const c = mailCfg(); const message = (Array.isArray(lines) ? lines : [lines]).filter(x => x !== null && x !== undefined && x !== '').join('\n');
+    try {
+      const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_id: c.service, template_id: c.template, user_id: c.publicKey,
+          template_params: { to_email: to, subject, title: subject, message, name: 'GreenFlow', email: SITE_EMAIL, reply_to: SITE_EMAIL, time: new Date().toLocaleString('fr-FR') } }) });
+      if (!r.ok) { this.lastErr = ((await r.text().catch(() => '')) || 'erreur ' + r.status).slice(0, 200); return false; }
+      this.lastErr = ''; this.lastOk = Date.now(); return true;
+    } catch (e) { this.lastErr = 'pas de connexion internet'; return false; }
+  },
+  toAdmin(subject, lines) { if (mailCfg().toAdmin) return this.send(SITE_EMAIL, subject, lines); },
+  items(o) { return (o.items || []).map(i => `• ${i.qty} ${i.unit} de ${i.name} — ${fcfa(i.price * i.qty)}`); },
+  /* Textes envoyés aux vendeurs et aux clients selon l'étape de la commande. */
+  text(o, who, status) {
+    const n = shortId(o.id), sign = ['', '— L\'équipe GreenFlow', SITE_EMAIL];
+    if (who === 'seller') return {
+      pending: [`Nouvelle commande n°${n} sur GreenFlow`, [`Bonjour ${o.producerName},`, '', `Vous avez une nouvelle commande n°${n} :`, ...this.items(o), '', `Total de la vente : ${fcfa(o.total)}`, `Vous recevrez ${fcfa(sellerNet(o))} après la livraison (commission GreenFlow ${orderPct(o)} %).`, '', 'Ouvrez GreenFlow pour confirmer que les produits sont prêts. GreenFlow viendra les récupérer chez vous.', this.link('#/dashboard/orders'), ...sign]],
+      delivered: [`Commande n°${n} livrée`, [`Bonjour ${o.producerName},`, '', `La commande n°${n} a été livrée au client.`, `GreenFlow va vous payer ${fcfa(sellerNet(o))} (vente ${fcfa(o.total)} − commission ${orderPct(o)} %).`, this.link('#/dashboard/sales'), ...sign]],
+      cancelled: [`Commande n°${n} annulée`, [`Bonjour ${o.producerName},`, '', `La commande n°${n} a été annulée. Les produits sont de nouveau disponibles dans votre stock.`, ...sign]]
+    }[status];
+    return {
+      accepted: [`Commande n°${n} confirmée`, [`Bonjour ${o.buyerName},`, '', `Bonne nouvelle : le vendeur a confirmé votre commande n°${n}.`, ...this.items(o), '', 'GreenFlow va récupérer vos produits et vous les livrer. Le livreur vous appellera en arrivant.', `À payer à la livraison : ${fcfa(orderToPay(o))}`, this.link('#/dashboard/orders'), ...sign]],
+      pickedup: [`Commande n°${n} en route`, [`Bonjour ${o.buyerName},`, '', `Votre commande n°${n} est en route avec le livreur GreenFlow.`, `Préparez ${fcfa(orderToPay(o))} en espèces.`, ...sign]],
+      delivered: [`Commande n°${n} livrée — merci !`, [`Bonjour ${o.buyerName},`, '', `Votre commande n°${n} a été livrée. Merci de votre confiance !`, 'Donnez votre avis sur les produits sur GreenFlow : cela aide les producteurs.', this.link('#/market'), ...sign]],
+      cancelled: [`Commande n°${n} annulée`, [`Bonjour ${o.buyerName},`, '', `Votre commande n°${n} a été annulée. Vous ne payez rien.`, 'Vous pouvez commander d\'autres produits sur GreenFlow.', this.link('#/market'), ...sign]]
+    }[status];
+  },
+  /* Sur le téléphone de l'administrateur : envoie les emails pas encore partis (3 derniers jours). */
+  process() {
+    const me = Auth.current(); if (!me || me.role !== 'admin' || !this.ready()) return;
+    const c = mailCfg(), now = Date.now();
+    Store.data.orders.forEach(o => (o.history || []).forEach(h => {
+      if (!h || now - h.at > 3 * DAY) return;
+      const targets = [];
+      if (c.toSeller && ['pending', 'delivered', 'cancelled'].includes(h.status) && h.by !== 'vendeur') targets.push('seller');
+      if (c.toBuyer && ['accepted', 'pickedup', 'delivered', 'cancelled'].includes(h.status) && h.by !== 'client') targets.push('buyer');
+      targets.forEach(t => {
+        const key = h.status + '@' + h.at, done = (o.mail && Array.isArray(o.mail[t])) ? o.mail[t] : [], bk = o.id + t + key;
+        if (done.includes(key) || this.busy.has(bk)) return;
+        const u = Store.user(t === 'seller' ? o.producerId : o.buyerId), m = this.text(o, t, h.status); if (!u || !isEmail(u.email || '') || !m) return;
+        this.busy.add(bk);
+        this.send(u.email, m[0], m[1]).then(okSent => { if (!okSent) { this.busy.delete(bk); return; } const oo = Store.order(o.id); if (!oo) return; oo.mail = Object.assign({}, oo.mail || {}); oo.mail[t] = [...(Array.isArray(oo.mail[t]) ? oo.mail[t] : []), key].slice(-10); Store.save(); });
+      });
+    }));
+  }
+};
 const Orders = {
   forBuyer(uid) { return Store.data.orders.filter(o => o.buyerId === uid).sort((a, b) => b.createdAt - a.createdAt); },
   forProducer(uid) { return Store.data.orders.filter(o => o.producerId === uid).sort((a, b) => b.createdAt - a.createdAt); },
@@ -2059,6 +2124,9 @@ const Orders = {
     const what = its.map(i => `${i.qty} ${i.unit} de ${i.name}`).join(', ');
     notify(producerId, 'Nouvelle commande', `Commande n°${shortId(o.id)} : ${what} — ${fcfa(o.total)}. Confirmez quand c'est prêt : GreenFlow vient récupérer les produits chez vous.`, '#/dashboard/orders', 'fa-receipt');
     notifyAdmins('Nouvelle commande', `n°${shortId(o.id)} · ${buyer.name} · ${what} chez ${o.producerName} · ${fcfa(orderToPay(o))} à encaisser à la livraison.`, '#/admin/orders', 'fa-truck-fast');
+    const n = shortId(o.id);
+    Mailer.toAdmin(`Nouvelle commande n°${n} — ${fcfa(orderToPay(o))}`, [`Nouvelle commande n°${n}`, '', ...Mailer.items(o), '', `Vendeur : ${o.producerName}`, `Client : ${buyer.name}${o.phone ? ' — ' + fmtPhone(o.phone) : ''}`, `Livrer à : ${o.zone ? o.zone + ' — ' : ''}${o.address}`, o.wantedDate ? `Date souhaitée : ${o.wantedDate}` : '', o.note ? `Note du client : ${o.note}` : '', '', `Produits : ${fcfa(o.total)} · Livraison : ${o.deliveryFee ? fcfa(o.deliveryFee) : 'offerte'}`, `À encaisser à la livraison : ${fcfa(orderToPay(o))}`, `Commission GreenFlow : ${fcfa(orderCommission(o))} · À payer au vendeur : ${fcfa(sellerNet(o))}`, '', Mailer.link('#/admin/orders')]);
+    if (mailCfg().toBuyer && isEmail(buyer.email || '')) Mailer.send(buyer.email, `Commande n°${n} reçue`, [`Bonjour ${buyer.name},`, '', `Merci ! Nous avons bien reçu votre commande n°${n} :`, ...Mailer.items(o), '', `Livraison : ${o.zone ? o.zone + ' — ' : ''}${o.address}`, `À payer à la livraison : ${fcfa(orderToPay(o))} (en espèces, au livreur GreenFlow)`, '', 'Le vendeur va confirmer que les produits sont prêts, puis GreenFlow vous les livre. Vous recevrez un email à chaque étape.', Mailer.link('#/dashboard/orders'), '', '— L\'équipe GreenFlow']);
     return o;
   },
   /* Commande directe d'un seul produit (bouton « Commander »). */
@@ -2095,6 +2163,8 @@ const Orders = {
     const forSeller = { pickedup: `GreenFlow a récupéré les produits de la commande n°${n}.`, delivered: `Commande n°${n} livrée au client. Vous recevrez ${fcfa(sellerNet(o))} (après ${orderPct(o)} % de commission).`, cancelled: `La commande n°${n} a été annulée.` }[status];
     if (!isBuyer && forBuyer) notify(o.buyerId, `Commande ${STATUS_META[status].label.toLowerCase()}`, forBuyer, link, STATUS_META[status].icon);
     if (!isProducer && forSeller) notify(o.producerId, `Commande ${STATUS_META[status].label.toLowerCase()}`, forSeller, link, STATUS_META[status].icon);
+    if (!isAdmin && (status === 'accepted' || status === 'cancelled')) Mailer.toAdmin(`Commande n°${n} ${status === 'accepted' ? 'confirmée : à récupérer' : 'annulée'}`, [status === 'accepted' ? `${o.producerName} a confirmé la commande n°${n}. Les produits sont prêts à être récupérés.` : `La commande n°${n} (${o.producerName}) a été annulée par le ${by}.`, '', ...Mailer.items(o), status === 'accepted' && isProducer && actor.pickupAddress ? `Récupérer chez : ${actor.pickupAddress}${actor.whatsapp ? ' — ' + fmtPhone(actor.whatsapp) : ''}` : '', '', Mailer.link('#/admin/orders')]);
+    if (isAdmin) setTimeout(() => Mailer.process(), 0);
     if (!isAdmin) notifyAdmins(`Commande ${STATUS_META[status].label.toLowerCase()}`, `n°${n} (${o.producerName}) : ${STATUS_META[status].label} par le ${by}.${status === 'accepted' ? ' À récupérer chez le vendeur.' : ''}`, '#/admin/orders', STATUS_META[status].icon);
     Store.save(); return { order: o };
   },
@@ -2105,6 +2175,7 @@ const Orders = {
     if (o.status !== 'delivered') return { error: "La commande doit d'abord être livrée." };
     o.payout = { status: 'paid', at: Date.now(), amount: sellerNet(o) }; o.updatedAt = Date.now();
     notify(o.producerId, 'Paiement reçu', `GreenFlow vous a payé ${fcfa(sellerNet(o))} pour la commande n°${shortId(o.id)}.`, '#/dashboard/sales', 'fa-coins');
+    const sel = Store.user(o.producerId); if (mailCfg().toSeller && sel && isEmail(sel.email || '')) Mailer.send(sel.email, `Paiement GreenFlow — commande n°${shortId(o.id)}`, [`Bonjour ${o.producerName},`, '', `GreenFlow vous a payé ${fcfa(sellerNet(o))} pour la commande n°${shortId(o.id)}.`, 'Merci de vendre sur GreenFlow !', '', '— L\'équipe GreenFlow']);
     Store.save(); return { order: o };
   }
 };
@@ -3125,6 +3196,22 @@ function basketFormHtml() {
     ${prods.length ? `<div class="basket-admin">${prods.map(p => `<label class="list-item" style="gap:10px"><span style="flex:1;min-width:0"><b class="small">${esc(p.name)}</b><br><span class="xs muted">${esc(Auth.displayName(Store.user(p.producerId)))} · ${fcfa(p.price)} / ${esc(p.unit)}</span></span><input class="input" style="width:80px" type="number" min="0" max="1000" name="q_${esc(p.id)}" value="${qOf(p.id)}" aria-label="Quantité de ${esc(p.name)}"></label>`).join('')}</div>` : '<p class="small muted">Aucun produit en vente pour le moment.</p>'}
     <button class="btn btn-primary mt-2" type="submit">Enregistrer le panier</button></form>`;
 }
+function mailFormHtml() {
+  const c = mailCfg(); const chk = (n, l) => `<label class="check"><input type="checkbox" name="${n}" ${c[n] ? 'checked' : ''}> ${l}</label>`;
+  return `<form class="card card-pad mb-2" data-form="mail-settings" novalidate>
+    <div class="card-title"><span><i class="fa-solid fa-envelope" style="color:var(--primary)"></i> Emails automatiques (Gmail)</span>${c.on ? '<span class="badge green">Activés</span>' : '<span class="badge">Désactivés</span>'}</div>
+    <p class="small muted">Envoyés depuis <b>${esc(SITE_EMAIL)}</b> grâce à EmailJS (gratuit jusqu'à 200 emails par mois). Les emails aux vendeurs et aux clients partent quand <b>votre</b> GreenFlow est ouvert (vous seul connaissez leurs adresses).</p>
+    <div class="field">${chk('on', 'Envoyer les emails automatiques')}</div>
+    <div class="field">${chk('toAdmin', 'À moi : nouvelles commandes, confirmations, annulations, nouveaux inscrits')}</div>
+    <div class="field">${chk('toBuyer', 'Aux clients : commande reçue, confirmée, en route, livrée')}</div>
+    <div class="field">${chk('toSeller', 'Aux vendeurs : nouvelle commande, livrée, paiement')}</div>
+    <details class="mb-2"><summary class="small">Identifiants EmailJS</summary><div class="form-grid mt-1">
+      <div class="field"><label for="ml-svc">Service ID</label><input id="ml-svc" name="service" autocapitalize="none" spellcheck="false" value="${esc(c.service)}"></div>
+      <div class="field"><label for="ml-tpl">Template ID</label><input id="ml-tpl" name="template" autocapitalize="none" spellcheck="false" value="${esc(c.template)}"></div>
+      <div class="field full"><label for="ml-key">Public Key</label><input id="ml-key" name="publicKey" autocapitalize="none" spellcheck="false" value="${esc(c.publicKey)}"><p class="help">Seulement la clé <b>publique</b>. Ne mettez jamais la « Private Key » ici.</p></div></div></details>
+    ${Mailer.lastErr ? `<div class="notice mb-2"><i class="fa-solid fa-triangle-exclamation"></i><p>Dernier envoi échoué : ${esc(Mailer.lastErr)}</p></div>` : ''}
+    <div class="row"><button class="btn btn-primary" type="submit">Enregistrer</button><button type="button" class="btn btn-outline" data-action="mail-test"><i class="fa-solid fa-paper-plane"></i>M'envoyer un email de test</button></div></form>`;
+}
 function commerceFormHtml() {
   const c = commerce();
   return `<form class="card card-pad mb-2" data-form="commerce-settings" novalidate>
@@ -3227,7 +3314,7 @@ function viewAdmin(r, user) {
   if (tab === 'settings') {
     const s = d.settings;
     c = dashTitle('Paramètres', '') + `<div class="grid-2e">
-      <div>${commerceFormHtml()}${basketFormHtml()}<form class="card card-pad" data-form="admin-settings" novalidate>
+      <div>${commerceFormHtml()}${mailFormHtml()}${basketFormHtml()}<form class="card card-pad" data-form="admin-settings" novalidate>
         <div class="card-title">Coordonnées publiques</div><p class="small muted">Affichées dans le pied de page et la page Contact. Laissez vide pour masquer.</p>
         <div class="field"><label for="st-addr">Adresse</label><input id="st-addr" name="address" maxlength="120" value="${esc(s.contact.address)}"></div>
         <div class="form-grid"><div class="field"><label for="st-phone">Téléphone</label><input id="st-phone" name="phone" type="tel" value="${esc(s.contact.phone ? fmtPhone(normPhone(s.contact.phone) || s.contact.phone) : '')}" placeholder="6XX XXX XXX"></div>
@@ -3943,6 +4030,12 @@ const Actions = {
       const res = Orders.setPayout(o.id, u); if (res.error) return toast(res.error, 'error'); toast('Paiement au vendeur enregistré.'); render();
     } });
   },
+  'mail-test': async el => {
+    const u = Auth.current(); if (!u || u.role !== 'admin') return;
+    if (!/^https?:$/.test(location.protocol)) return toast("Les emails partent seulement quand le site est en ligne (adresse en https://).", 'warn');
+    el.disabled = true; const okSent = await Mailer.send(SITE_EMAIL, 'Test GreenFlow : les emails marchent !', ['Bravo !', '', 'Cet email a été envoyé par votre site GreenFlow, depuis votre Gmail, grâce à EmailJS.', 'Les emails automatiques des commandes fonctionnent.', '', '— GreenFlow'], true); el.disabled = false;
+    if (okSent) toast(`Email de test envoyé à ${SITE_EMAIL}. Regardez votre Gmail (et le dossier « Envoyés »).`); else { toast('Échec de l\'envoi : ' + Mailer.lastErr, 'error'); render(); }
+  },
   'add-basket': () => {
     const b = weeklyBasket(); if (!b.items.length) return toast('Le panier de la semaine est vide.', 'info');
     const u = Auth.current(), key = Cart.key(), list = Cart.items(key); let n = 0;
@@ -4159,6 +4252,8 @@ const Forms = {
     if (parrain && parrain.id !== user.id) { user.referredBy = parrain.id; Store.save(); notify(parrain.id, 'Nouveau filleul', `${user.name} s'est inscrit avec votre code. Quand il aura reçu sa première commande, votre prochaine livraison sera offerte.`, '#/dashboard/profile', 'fa-user-plus'); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
+    Mailer.send(user.email, 'Bienvenue sur GreenFlow !', [`Bonjour ${user.name},`, '', 'Bienvenue sur GreenFlow, la marketplace agricole de Douala !', fbUser ? 'Dernière étape : ouvrez l\'email « Validez votre adresse e-mail » envoyé par GreenFlow (pensez aux spams) et touchez le lien pour activer votre compte.' : '', role === 'producer' ? 'Publiez ensuite vos produits avec de vraies photos : GreenFlow trouve les clients, récupère les produits chez vous et les livre.' : 'Vous pourrez ensuite commander des produits frais, livrés chez vous et payés à la livraison.', '', Mailer.link('#/'), '', '— L\'équipe GreenFlow']);
+    Mailer.toAdmin(`Nouvel inscrit : ${user.name}`, [`${user.name} vient de s'inscrire sur GreenFlow (${roleLabel(role).toLowerCase()}).`, `Email : ${user.email}`, user.whatsapp ? `Téléphone : ${fmtPhone(user.whatsapp)}` : '', Mailer.link('#/admin/users')]);
     if (fbUser) {
       user.fbUid = fbUser.localId; user.fbVerified = false; Store.save();
       UI.pendingVerify = { email: user.email, idToken: fbUser.idToken };
@@ -4358,6 +4453,13 @@ const Forms = {
     const el = f.elements, old = commerce();
     Store.data.settings.commerce = { commissionPct: Number(el.commissionPct.value), deliveryFee: Math.round(Number(el.deliveryFee.value)), freeFrom: Math.round(Number(el.freeFrom.value)), minOrder: Math.round(Number(el.minOrder.value)), zone: el.zone.value.trim() || 'Douala', zones: el.zones ? parseZones(el.zones.value).slice(0, 30) : old.zones, basket: old.basket, v: 2 };
     Store.save(); toast('Commission et livraison enregistrées.'); render();
+  },
+  async 'mail-settings'(f) {
+    const u = Auth.current(); if (!u || u.role !== 'admin') return; const el = f.elements;
+    const key = el.publicKey.value.trim();
+    if (!await validate(f, { service: [V.req('Service ID manquant.')], template: [V.req('Template ID manquant.')], publicKey: [V.req('Public Key manquante.')] })) return;
+    Store.data.settings.mail = { on: el.on.checked, toAdmin: el.toAdmin.checked, toBuyer: el.toBuyer.checked, toSeller: el.toSeller.checked, service: el.service.value.trim(), template: el.template.value.trim(), publicKey: key };
+    Store.save(); toast('Réglages des emails enregistrés.'); render();
   },
   async 'basket-settings'(f) {
     const u = Auth.current(); if (!u || u.role !== 'admin') return;
