@@ -1785,7 +1785,7 @@ const Cloud = {
   },
   async get(path) {
     try { const d = await this.req('GET', '/' + path); return d && d.name ? { id: d.name.split('/').pop(), o: FS.obj(d.fields) } : null; }
-    catch (e) { if (e.http === 404 && !/database/i.test(e.message)) return null; throw e; }
+    catch (e) { /* Document absent = normal (ex. base toute neuve). Seule une base inexistante est une vraie erreur. */ if (e.http === 404 && !/does not exist/i.test(e.message)) return null; throw e; }
   },
   async list(col) {
     const out = []; let pt = '';
