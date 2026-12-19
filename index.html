@@ -94,6 +94,20 @@ p{margin:0 0 1em}
 .badge.purple{background:var(--purple-bg);color:#5B21B6}
 .badge.dark{background:var(--forest);color:#fff}
 .badge.demo{background:#FFF7ED;color:#9A3412;border:1px dashed #FDBA74}
+.badge.promo{background:linear-gradient(135deg,#F97316,#F59E0B);color:#fff}
+.old-price{color:var(--muted);font-weight:500;font-size:.62em;margin-left:6px}
+.offer-banner{display:flex;align-items:center;gap:18px;padding:20px 24px;border-radius:20px;background:linear-gradient(110deg,#C2410C 0%,#EA580C 45%,#F59E0B 100%);color:#fff;box-shadow:0 14px 34px rgba(194,65,12,.25);position:relative;overflow:hidden;animation:offerIn .6s ease both}
+.offer-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%);transform:translateX(-100%);animation:offerShine 3.5s ease-in-out 1s infinite}
+.offer-ic{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:23px;flex:none}
+.offer-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.offer-txt b{font-size:20px;line-height:1.25}
+.offer-txt span{opacity:.95}
+.offer-kicker{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.offer-banner .btn{position:relative;z-index:1;flex:none}
+@keyframes offerIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes offerShine{0%{transform:translateX(-100%)}60%,100%{transform:translateX(100%)}}
+@media(max-width:640px){.offer-banner{flex-direction:column;align-items:flex-start;padding:18px}.offer-banner .btn{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.offer-banner,.offer-banner::after{animation:none}}
 .badge.spark{background:linear-gradient(135deg,#FDE68A,#FCD34D);color:#78350F}
 .card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
 .card-pad{padding:22px}
@@ -2503,7 +2517,7 @@ function renderFooter() {
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v21</span></span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v22</span></span></div>
   </div>`;
 }
 
@@ -2515,13 +2529,13 @@ function productCard(p) {
   <article class="pcard">
     <button class="pcard-img" data-action="open-product" data-id="${p.id}" aria-label="Voir ${esc(p.name)}">
       ${img(cover(p), p.name, c.id)}${cover(p) ? '' : '<span class="illus-tag">Photo d\'illustration</span>'}
-      <span class="pcard-badges">${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.example ? '<span class="badge demo">Exemple</span>' : ''}${p.quantity <= 0 ? '<span class="badge red">Épuisé</span>' : freshBadge(p)}${n > 1 ? `<span class="badge"><i class="fa-regular fa-images"></i>${n}</span>` : ''}</span>
+      <span class="pcard-badges">${promoPct(p) ? `<span class="badge promo"><i class="fa-solid fa-tags"></i>-${promoPct(p)} %</span>` : ''}${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.example ? '<span class="badge demo">Exemple</span>' : ''}${p.quantity <= 0 ? '<span class="badge red">Épuisé</span>' : freshBadge(p)}${n > 1 ? `<span class="badge"><i class="fa-regular fa-images"></i>${n}</span>` : ''}</span>
     </button>
     <button class="fav-btn ${fav ? 'on' : ''}" data-action="toggle-fav" data-id="${p.id}" aria-pressed="${fav}" aria-label="${fav ? 'Retirer des' : 'Ajouter aux'} favoris"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart"></i></button>
     <div class="pcard-body">
       <span class="pcard-cat">${esc(c.name)}</span>
       <h3><button data-action="open-product" data-id="${p.id}">${esc(p.name)}</button></h3>
-      <div class="price">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
+      ${priceHtml(p)}
       <div class="row xs muted" style="gap:10px;margin:4px 0 2px">${(() => { const r = ratingOf(p.id); return r.n ? stars(r.avg, r.n) : ''; })()}<span><i class="fa-solid fa-thumbs-up"></i> ${(p.likes || []).length}</span><span><i class="fa-regular fa-comment"></i> ${productReviews(p.id).length}</span></div>
       <div class="pmeta">
         <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}${pr && (pr.plantation || pr.role === 'admin') ? ' ' + plantationBadge(pr, true) : ''}</span>
@@ -2541,9 +2555,29 @@ function producerStats(uid) {
   return { products: prods.length, views: prods.reduce((s, p) => s + (p.views || 0), 0), followers: Store.data.users.filter(u => (u.following || []).includes(uid)).length, completed: Store.data.orders.filter(o => o.producerId === uid && o.status === 'delivered').length };
 }
 
+/* ---------- OFFRES SPÉCIALES ---------- */
+function currentOffer() { const o = ((Store.data && Store.data.settings) || {}).offer; return o && o.title ? o : null; }
+function promoPct(p) { return p && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0; }
+function priceHtml(p, big) { const pct = promoPct(p); return `<div class="price"${big ? ' style="font-size:26px"' : ''}>${fcfa(p.price)} <small>/ ${esc(p.unit)}</small>${pct ? ` <s class="old-price">${fcfa(p.oldPrice)}</s>` : ''}</div>`; }
+function offerAudience() { return Store.data.users.filter(u => u.role !== 'admin' && u.status === 'active' && u.offers !== false); }
+function endOffer(o) {
+  const p = o && o.productId ? Store.product(o.productId) : null;
+  if (p && p.oldPrice) { p.price = p.oldPrice; delete p.oldPrice; p.updatedAt = Date.now(); }
+  delete Store.data.settings.offer;
+}
+function offerBanner() {
+  const o = currentOffer(); if (!o) return '';
+  const p = o.productId ? Store.product(o.productId) : null; const pct = p && p.status === 'active' ? promoPct(p) : 0;
+  return `<section class="section tight" style="padding-bottom:0"><div class="container"><div class="offer-banner">
+    <span class="offer-ic" aria-hidden="true"><i class="fa-solid fa-tags"></i></span>
+    <div class="offer-txt"><span class="offer-kicker">Offre spéciale${pct ? ` · -${pct} %` : ''}</span><b>${esc(o.title)}</b><span>${esc(o.text)}</span></div>
+    <a class="btn btn-white" href="${p && p.status === 'active' ? '#/market?p=' + p.id : '#/market'}">Voir l'offre <i class="fa-solid fa-arrow-right"></i></a>
+  </div></div></section>`;
+}
+
 /* ---------- ACCUEIL ---------- */
 function viewHome(r, user) {
-  if (!user || (r && (r.name === 'how' || r.name === 'about'))) return `${landingTop()}${landingFeatures()}${landingFinal()}`;
+  if (!user || (r && (r.name === 'how' || r.name === 'about'))) return `${landingTop()}${offerBanner()}${landingFeatures()}${landingFinal()}`;
   return viewShop(user);
 }
 /* Le vrai site, une fois connecté : pas de publicité, directement les produits. */
@@ -2560,6 +2594,7 @@ function viewShop(user) {
       <form class="shop-search" data-form="home-search" role="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" placeholder="Tomates, plantain, poisson…" aria-label="Rechercher un produit" autocomplete="off"><button class="btn btn-primary" type="submit">Rechercher</button></form>
     </div><span class="hs-credit">Photo d'illustration</span></section>
   <div class="trust-band"><div class="container trust-band-in"><span><i class="fa-solid fa-tractor"></i>Acheté au village</span><span><i class="fa-solid fa-tags"></i>Moins cher qu'au marché</span><span><i class="fa-solid fa-truck-fast"></i>Livré à ${esc(commerce().zone || 'Douala')}</span><span><i class="fa-solid fa-coins"></i>Payé à la livraison</span></div></div>
+  ${offerBanner()}
   ${isAdmin ? `<section class="section tight" style="padding-bottom:0"><div class="container"><div class="shop-sell"><div><b><i class="fa-solid fa-camera"></i> Remplissez votre boutique</b><span>Publiez les produits que vous achetez au village, avec une vraie photo prise avec votre téléphone. Ils apparaissent ici pour tous les clients.</span></div><a class="btn btn-primary" href="#/admin/product-form"><i class="fa-solid fa-plus"></i>Publier un produit</a></div></div></section>` : ''}
   ${village.length ? `<section class="section tight"><div class="container">
       <div class="section-head"><div><span class="kicker"><i class="fa-solid fa-tractor"></i> Direct du village</span><h2>Les produits GreenFlow</h2><p>Achetés par notre équipe directement aux cultivateurs, puis livrés chez vous.</p></div><a href="#/market" class="btn btn-ghost">Tout voir <i class="fa-solid fa-arrow-right"></i></a></div>
@@ -2694,7 +2729,7 @@ function openProductModal(id, countView = true, imgIndex = 0) {
     <div>
       <div class="row mb-1"><span class="badge green">${pic(c.id, '', 'ci')}${esc(c.name)}</span>${isFeatured(p) ? '<span class="badge spark"><i class="fa-solid fa-bolt"></i>En vedette</span>' : ''}${p.status !== 'active' ? '<span class="badge red">Masqué</span>' : ''}</div>
       <h2>${esc(p.name)}</h2>
-      <div class="price" style="font-size:26px">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
+      ${priceHtml(p, true)}${promoPct(p) ? '<span class="badge promo mt-1"><i class="fa-solid fa-tags"></i>Offre spéciale</span>' : ''}
       <p class="muted mt-1" style="white-space:pre-wrap">${esc(p.description)}</p>
       ${(() => { const f = freshness(p); return f ? `<div class="fresh-box ${f.cls}"><i class="fa-solid ${f.icon}"></i><div><b>${f.label}</b><br><span class="small">${esc(f.text)}</span></div></div>` : ''; })()}
       ${p.quality ? qualityHtml(p.quality) : ''}
@@ -3078,6 +3113,7 @@ function viewRegisterEmail(r) {
       <div class="field"><label for="r-ref">Code de parrainage</label><input id="r-ref" name="ref" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Facultatif (ex. GF4K2P9)" value="${esc((r && r.query && r.query.get('ref')) || '')}"><p class="help">Un ami vous a invité ? Votre première livraison est offerte.</p></div>
       ${pwField('r-pw', 'password', 'Mot de passe (8 caractères min.)', 'new-password')}
       ${pwField('r-pw2', 'password2', 'Confirmer le mot de passe', 'new-password')}
+      <div class="field"><label class="check"><input type="checkbox" name="offers" checked> Je veux recevoir les offres spéciales de GreenFlow (notification et email).</label></div>
       <div class="field"><label class="check"><input type="checkbox" name="terms"> J'accepte les conditions d'utilisation de GreenFlow.</label></div>
       <button class="btn btn-primary btn-block btn-lg" type="submit">Créer mon compte</button>
     </form>
@@ -3370,6 +3406,7 @@ function profileView(user) {
       ${isProd ? `<div class="field"><label for="pp-momo">MTN MoMo (pour être payé par GreenFlow)</label><input id="pp-momo" name="momo" type="tel" value="${esc(user.momo ? fmtPhone(user.momo) : '')}" placeholder="67X XXX XXX"></div>
       <div class="field"><label for="pp-om">Orange Money (pour être payé par GreenFlow)</label><input id="pp-om" name="om" type="tel" value="${esc(user.om ? fmtPhone(user.om) : '')}" placeholder="69X XXX XXX"></div>` : ''}
       ${isProd ? `<div class="full"><div class="card-title mt-1">Récupération des produits</div></div>${pickupFieldsHtml(user, 'pp')}` : ''}
+      ${user.role !== 'admin' ? `<div class="field full"><label class="check"><input type="checkbox" name="offers" ${user.offers !== false ? 'checked' : ''}> Recevoir les offres spéciales de GreenFlow (notification et email)</label></div>` : ''}
       ${isProd ? `<div class="field full"><label for="pp-bio">Présentation de la ferme</label><textarea id="pp-bio" name="bio" maxlength="600">${esc(user.bio || '')}</textarea></div>` : ''}
     </div><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i>Enregistrer</button></form>
   </div><div>
@@ -3497,9 +3534,30 @@ function cloudCardHtml() {
     <p class="xs muted mt-1 mb-0">La sécurité vient des règles Firestore et de la connexion par email vérifié : chacun ne modifie que ses propres produits ; l'adresse et le téléphone du client ne sont visibles que par lui et l'administrateur, et ceux du vendeur seulement par lui et l'administrateur.</p>
   </div>`;
 }
+function offersView(user) {
+  const o = currentOffer(); const mine = Store.data.products.filter(p => p.producerId === user.id && p.status === 'active');
+  const fans = offerAudience(); const withMail = fans.filter(u => isEmail(u.email || '')).length;
+  const op = o && o.productId ? Store.product(o.productId) : null;
+  return dashTitle('Offres spéciales', "Prévenez vos clients d'une promotion : notification sur le site et email.") +
+  (o ? `<div class="card card-pad mb-3"><div class="card-title"><span>Offre en cours</span><span class="badge promo">Affichée sur le site</span></div>
+    <p class="mb-1"><b>${esc(o.title)}</b><br><span class="small muted">${esc(o.text)}</span></p>
+    ${op ? `<p class="small mb-1">${esc(op.name)} : <b>${fcfa(op.price)}</b>${op.oldPrice ? ` au lieu de <s>${fcfa(op.oldPrice)}</s>` : ''} / ${esc(op.unit)}</p>` : ''}
+    <p class="xs muted">Envoyée le ${fmtDate(o.at, true)} · ${plural(o.sentN || 0, 'notification', 'notifications')} · ${plural(o.mailN || 0, 'email', 'emails')}</p>
+    <button class="btn btn-outline btn-sm" data-action="admin-offer-stop"><i class="fa-solid fa-stop"></i>Arrêter l'offre</button></div>` : '') +
+  `<div class="card card-pad"><div class="card-title">${o ? 'Remplacer par une nouvelle offre' : 'Nouvelle offre'}</div>
+  <form data-form="admin-offer" novalidate>
+    <div class="field"><label for="of-title">Titre de l'offre <span class="req">*</span></label><input id="of-title" name="title" maxlength="70" placeholder="Ex. : -20 % sur les tomates ce week-end"></div>
+    <div class="field"><label for="of-text">Message <span class="req">*</span></label><textarea id="of-text" name="text" maxlength="400" placeholder="Ex. : Tomates fraîches du village à prix réduit jusqu'à dimanche."></textarea></div>
+    <div class="form-grid"><div class="field"><label for="of-prod">Produit en promotion</label><select id="of-prod" name="productId"><option value="">Aucun (offre générale)</option>${mine.map(p => `<option value="${p.id}">${esc(p.name)} — ${fcfa(p.oldPrice || p.price)} / ${esc(p.unit)}</option>`).join('')}</select><p class="help">${mine.length ? 'Seulement les produits GreenFlow (vos produits du village).' : 'Publiez d\'abord un produit du village pour lui donner un prix spécial.'}</p></div>
+    <div class="field"><label for="of-price">Prix spécial (FCFA)</label><input id="of-price" name="price" type="number" min="1" inputmode="numeric" placeholder="Facultatif"><p class="help">L'ancien prix apparaîtra barré.</p></div></div>
+    <div class="field"><label class="check"><input type="checkbox" name="mail" checked> Envoyer aussi par email (${plural(withMail, 'client', 'clients')})</label><p class="help">Version gratuite d'EmailJS : 200 emails par mois au total.</p></div>
+    <p class="small muted">${fans.length ? `${plural(fans.length, 'personne recevra', 'personnes recevront')} une notification sur le site.` : "Personne n'est encore inscrit : l'offre sera seulement affichée sur le site."} Les clients qui ont refusé les offres dans leur profil ne reçoivent rien.</p>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-paper-plane"></i>Envoyer l'offre</button>
+  </form></div>`;
+}
 function viewAdmin(r, user) {
   const d = Store.data; const openReports = d.reports.filter(x => x.status === 'open').length; const unread = d.messages.filter(m => !m.read).length;
-  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'my-products', label: 'Mes produits (village)', icon: 'fa-basket-shopping' }, { id: 'product-form', label: 'Ajouter un produit', icon: 'fa-plus' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: d.orders.filter(o => ['pending', 'accepted', 'pickedup'].includes(o.status)).length }, { id: 'earnings', label: 'Mes gains', icon: 'fa-coins' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
+  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'my-products', label: 'Mes produits (village)', icon: 'fa-basket-shopping' }, { id: 'product-form', label: 'Ajouter un produit', icon: 'fa-plus' }, { id: 'offers', label: 'Offres spéciales', icon: 'fa-tags' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: d.orders.filter(o => ['pending', 'accepted', 'pickedup'].includes(o.status)).length }, { id: 'earnings', label: 'Mes gains', icon: 'fa-coins' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
   const tab = tabs.some(t => t.id === r.param) ? r.param : 'overview';
   const paid = d.users.filter(u => plan(u) !== 'basic'); let c = '';
   if (tab === 'overview') {
@@ -3531,6 +3589,7 @@ function viewAdmin(r, user) {
       ${list.length ? list.map(o => orderCard(o, user, 'admin')).join('') : emptyState('fa-receipt', 'Aucune commande', 'Aucune commande avec ce statut.')}`;
   }
   if (tab === 'earnings') c = earningsView(d);
+  if (tab === 'offers') c = offersView(user);
   if (tab === 'reports') {
     const list = d.reports.slice().sort((a, b) => b.at - a.at);
     c = dashTitle('Signalements', 'Annonces signalées par les utilisateurs.') + (list.length ? list.map(x => { const p = Store.product(x.productId); const rep = Store.user(x.userId); return `<div class="order-card"><div><b>${esc(x.reason)}</b> ${x.status === 'open' ? '<span class="badge red">Ouvert</span>' : '<span class="badge green">Traité</span>'}<br><span class="small muted">${fmtDate(x.at, true)} · par ${esc(rep ? rep.name : 'compte supprimé')} · produit : ${esc(p ? p.name : x.productName || 'supprimé')}</span></div>
@@ -4177,6 +4236,7 @@ async function handleFiles(files, target) {
 }
 
 const Actions = {
+  'admin-offer-stop': () => confirmModal({ title: "Arrêter l'offre ?", text: "L'offre disparaît du site et le prix normal du produit revient.", confirm: "Arrêter l'offre", onConfirm: () => { const o = currentOffer(); if (o) endOffer(o); Store.save(); toast('Offre arrêtée : le prix normal est revenu.'); render(); } }),
   'toggle-menu': el => { const open = $('#topnav').classList.toggle('open'); el.setAttribute('aria-expanded', open); },
   'toggle-dropdown': el => { const dd = document.getElementById(el.dataset.target); const was = dd.classList.contains('open'); $$('.dropdown.open').forEach(d => d.classList.remove('open')); if (!was) dd.classList.add('open'); },
   'notifs-read-all': () => { myNotifications(Auth.current()).forEach(n => { n.read = true; }); Store.save(); renderChrome(); },
@@ -4489,6 +4549,7 @@ const Forms = {
     const user = await Auth.createUser({ id: fbUser ? fbUser.localId : '', role, name: el.name.value.trim(), email: el.email.value.trim(), password: el.password.value, whatsapp: normPhone(el.whatsapp.value) || '', farmName: role === 'producer' ? el.farmName.value.trim() : '' });
     if (fbUser && Cloud.on()) Cloud.setTok(fbUser, false);
     if (role === 'producer') { readPickupFields(f, user); Store.save(); }
+    if (el.offers && !el.offers.checked) { user.offers = false; Store.save(); }
     if (parrain && parrain.id !== user.id) { user.referredBy = parrain.id; Store.save(); notify(parrain.id, 'Nouveau filleul', `${user.name} s'est inscrit avec votre code. Quand il aura reçu sa première commande, votre prochaine livraison sera offerte.`, '#/dashboard/profile', 'fa-user-plus'); }
     notifyAdmins('Nouvel inscrit', `${user.name} a rejoint GreenFlow (${roleLabel(role).toLowerCase()}).`, '#/admin/users', 'fa-user-plus');
     notify(user.id, 'Bienvenue sur GreenFlow !', role === 'producer' ? 'Publiez votre premier produit depuis votre tableau de bord.' : 'Explorez la marketplace et commandez des produits frais.', role === 'producer' ? '#/dashboard/product-form' : '#/market', 'fa-leaf');
@@ -4608,7 +4669,7 @@ const Forms = {
     if (id) {
       const p = Store.product(id); if (!p || p.producerId !== u.id) return toast('Produit introuvable.', 'error');
       removeImages(productImages(p).filter(r => !images.includes(r)));
-      Object.assign(p, data, { updatedAt: Date.now() }); Store.save(); UI.formKey = null; toast('Produit mis à jour.'); go(back);
+      Object.assign(p, data, { updatedAt: Date.now() }); if (p.oldPrice && p.price >= p.oldPrice) delete p.oldPrice; Store.save(); UI.formKey = null; toast('Produit mis à jour.'); go(back);
     } else {
       const limit = listingLimit(u); const activeN = Store.data.products.filter(p => p.producerId === u.id && p.status === 'active').length;
       if (activeN >= limit) return toast(`Votre formule permet ${limit} annonces actives. Masquez un produit ou changez de formule.`, 'warn');
@@ -4625,6 +4686,7 @@ const Forms = {
     if (!await validate(f, rules)) return;
     const el = f.elements;
     u.name = el.name.value.trim(); u.email = el.email.value.trim().toLowerCase(); u.whatsapp = normPhone(el.whatsapp.value) || ''; u.phone = u.whatsapp;
+    if (el.offers) u.offers = !!el.offers.checked;
     if (isProd) { const old = u.farmName; u.farmName = el.farmName.value.trim(); u.bio = el.bio.value.trim(); u.momo = normPhone(el.momo.value) || ''; u.om = normPhone(el.om.value) || ''; readPickupFields(f, u); if (old !== u.farmName) Store.data.orders.forEach(o => { if (o.producerId === u.id && !['delivered', 'cancelled'].includes(o.status)) o.producerName = u.farmName; }); }
     Store.save(); toast('Profil enregistré.'); render();
   },
@@ -4706,6 +4768,39 @@ const Forms = {
     const items = [...f.querySelectorAll('input[name^="q_"]')].map(i => ({ productId: i.name.slice(2), qty: Math.max(0, Math.min(1000, Math.round(Number(i.value) || 0))) })).filter(i => i.qty > 0).slice(0, 20);
     Store.data.settings.commerce = Object.assign(commerce(), { basket: { title: f.elements.title.value.trim().slice(0, 60) || 'Panier de la semaine', items } });
     Store.save(); toast(items.length ? `Panier de la semaine enregistré (${plural(items.length, 'produit', 'produits')}).` : 'Panier de la semaine vidé : il ne s\'affiche plus.'); render();
+  },
+  async 'admin-offer'(f) {
+    const me = Auth.current(); if (!me || me.role !== 'admin') return;
+    const el = f.elements; const p = el.productId.value ? Store.product(el.productId.value) : null;
+    if (p && p.producerId !== me.id) return toast('Choisissez un produit GreenFlow.', 'error');
+    const rules = { title: [V.req("Donnez un titre à l'offre."), V.len(3, 70)], text: [V.req("Écrivez le message de l'offre."), V.len(5, 400)],
+      price: [v => { if (!v) return null; if (!p) return "Choisissez d'abord le produit en promotion."; const n = Number(v), base = p.oldPrice || p.price; return !Number.isInteger(n) || n < 1 ? 'Prix invalide.' : n >= base ? `Le prix spécial doit être plus bas que ${fcfa(base)}.` : null; }] };
+    if (!await validate(f, rules)) return;
+    const prev = currentOffer(); if (prev) endOffer(prev);
+    if (p && el.price.value) { p.oldPrice = p.oldPrice || p.price; p.price = Number(el.price.value); p.updatedAt = Date.now(); }
+    const title = el.title.value.trim(), text = el.text.value.trim(), link = p ? '#/market?p=' + p.id : '#/market';
+    const fans = offerAudience();
+    fans.forEach(u => notify(u.id, 'Offre spéciale : ' + title, text, link, 'fa-tags'));
+    const offer = { id: Store.newId('of'), title, text, productId: p ? p.id : '', at: Date.now(), sentN: fans.length, mailN: 0 };
+    Store.data.settings.offer = offer; Store.save();
+    let mailN = 0, mailMsg = '';
+    if (el.mail.checked) {
+      const targets = fans.filter(u => isEmail(u.email || ''));
+      if (!Mailer.ready()) mailMsg = targets.length ? " Les emails n'ont pas pu partir (le site doit être en ligne et les emails activés)." : '';
+      else {
+        const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+        const line = p ? `${p.name} : ${fcfa(p.price)} / ${p.unit}${p.oldPrice ? ` au lieu de ${fcfa(p.oldPrice)}` : ''}` : '';
+        for (let i = 0; i < targets.length; i++) {
+          const u = targets[i]; btn.textContent = `Envoi des emails… ${i + 1}/${targets.length}`;
+          if (await Mailer.send(u.email, 'Offre spéciale GreenFlow : ' + title, [`Bonjour ${u.name},`, '', title, text, line, '', Mailer.link(link), '', 'Paiement à la livraison. Vous ne voulez plus recevoir les offres ? Décochez « Recevoir les offres spéciales » dans votre profil GreenFlow.', '', '— L\'équipe GreenFlow'])) mailN++;
+          if (i < targets.length - 1) await new Promise(r => setTimeout(r, 1100));
+        }
+        if (mailN < targets.length) mailMsg = ` ${targets.length - mailN} email(s) non envoyé(s) : ${Mailer.lastErr}`;
+      }
+    }
+    const cur = currentOffer(); if (cur && cur.id === offer.id) { cur.mailN = mailN; Store.save(); }
+    toast(`Offre envoyée : ${plural(fans.length, 'notification', 'notifications')}${el.mail.checked ? `, ${plural(mailN, 'email', 'emails')}` : ''}.${mailMsg}`, mailMsg ? 'warn' : 'success');
+    if (parseHash().name === 'admin') render(); else go('#/admin/offers');
   },
   async 'admin-settings'(f) {
     const socials = ['facebook', 'instagram', 'linkedin', 'tiktok'];
