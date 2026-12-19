@@ -2503,7 +2503,7 @@ function renderFooter() {
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v20</span></span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v21</span></span></div>
   </div>`;
 }
 
@@ -4442,7 +4442,7 @@ const Actions = {
     [CONFIG.storageKey, CONFIG.sessionKey, CONFIG.uiKey, CONFIG.aiKeyStorage, 'gf_test_cloud_snap', 'gf_test_cloud_tok', 'gf_test_cloud_up'].forEach(k => { try { LS.removeItem(k); } catch (e) { /* ignore */ } });
     await ImageStore.clear(); Store.data = baseData(); Cloud.snap = {}; Cloud.tok = null; Cloud.owner = undefined; Cloud.uploaded = new Set(); UI.aiConv = null; UI.demoBarClosed = false; resetMarket();
     location.hash = '#/'; render();
-    if (Cloud.on()) { Cloud.pull().then(() => { render(); if (Store.data.mode === 'new') openOnboarding(); }).catch(() => { /* hors ligne */ }); } else openOnboarding();
+    if (Cloud.on()) { Cloud.pull().then(() => { render(); }).catch(() => { /* hors ligne */ }); }
   } }),
 
   // IA
@@ -4823,11 +4823,9 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
   window.addEventListener('load', () => setTimeout(faCheck, 300)); setTimeout(faCheck, 4000);
   ImageStore.open().catch(() => { /* photos indisponibles : un message s'affiche à l'import */ });
   render();
-  const startOnboarding = () => {
-    if (Store.data.mode !== 'new' || $('#modal-root').innerHTML) return;
-    if (Store.data.users.some(u => u.role === 'admin') && Cloud.on()) { if (parseHash().name !== 'login') go('#/login'); toast("Ouvrez le lien de vérification reçu par email, puis connectez-vous pour terminer l'installation.", 'info'); return; }
-    openOnboarding();
-  };
+  /* Plus de fenêtre automatique au démarrage : les visiteurs voient directement la boutique.
+     L'administrateur s'installe en se connectant normalement (« Se connecter » → Google) avec le compte GreenFlow. */
+  const startOnboarding = () => {};
   if (Cloud.on()) {
     Cloud.pull().then(() => { refreshIfIdle(); startOnboarding(); }).then(() => Cloud.push()).catch(e => { if (e.code !== 'NETWORK') console.warn('GreenFlow cloud :', e.message); toast(e.code === 'NETWORK' ? 'Hors connexion : affichage des dernières données enregistrées.' : 'Base de données indisponible : ' + e.message, 'warn'); });
     setInterval(() => { if (document.visibilityState === 'visible') Cloud.pull().then(ch => { if (ch) refreshIfIdle(); }).catch(() => { /* hors ligne */ }); }, 30000);
@@ -4835,7 +4833,7 @@ window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.
     window.addEventListener('online', () => { Cloud.push().then(() => Cloud.pull()).then(ch => { if (ch) refreshIfIdle(); }).catch(() => { /* ignore */ }); });
   } else startOnboarding();
   if (!Store.storageOK) toast("Le stockage du navigateur est indisponible : les modifications seront perdues à la fermeture.", 'warn');
-  if (Store.recovered) { toast('Les données enregistrées étaient corrompues : GreenFlow a été réinitialisé.', 'warn'); if (Store.data.mode === 'new' && !$('#modal-root').innerHTML) openOnboarding(); }
+  if (Store.recovered) { toast('Les données enregistrées étaient corrompues : GreenFlow a été réinitialisé.', 'warn'); }
 })();
 </script>
 
