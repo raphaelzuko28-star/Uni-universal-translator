@@ -985,6 +985,7 @@ img.ci.photo-ic{border-radius:50%;object-fit:cover;width:22px;height:22px;vertic
 .lp-checks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}.lp-checks li{display:flex;gap:10px;align-items:center;font-weight:600;color:#0B1F17}.lp-checks i{color:var(--primary)}
 /* Vrai site (connecté) */
 .shop-top{background:linear-gradient(135deg,#064E3B,#065F46);color:#fff;padding:34px 0}
+.shop-hero{position:relative;background-size:cover;background-position:center;padding:64px 0 70px}.shop-hero .hs-kicker{margin-bottom:12px}.shop-hero h1{font-size:clamp(30px,4.4vw,48px)}.shop-hero p{font-size:17px}
 .shop-top-in{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
 .shop-top h1{color:#fff;font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;margin:0 0 4px}.shop-top p{color:#D1FAE5;margin:0;max-width:560px}
 .shop-search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 6px 6px 18px;flex:1;max-width:520px;min-width:260px;box-shadow:0 14px 30px -14px rgba(0,0,0,.4)}
@@ -999,7 +1000,7 @@ img.ci.photo-ic{border-radius:50%;object-fit:cover;width:22px;height:22px;vertic
   .lp-glass{padding:10px 14px 10px 10px;gap:10px;max-width:250px}.lp-glass .ic{width:38px;height:38px;font-size:16px}.lp-glass b{font-size:14px}.lp-glass small{font-size:12px}
   .lp-g1{right:-6px;top:0}.lp-g2{left:-6px;bottom:44px}.lp-g3{display:none}
   .lp-about{padding:64px 0}.lp-about-grid{grid-template-columns:1fr;gap:30px}
-  .shop-top{padding:22px 0}.shop-search{min-width:0;width:100%;max-width:none}
+  .shop-top{padding:22px 0}.shop-hero{padding:40px 0 46px}.shop-search{min-width:0;width:100%;max-width:none}
   .nav-login{padding:8px 12px;font-size:13px}.nav-login svg{width:16px;height:16px}
 }
 @media (prefers-reduced-motion:reduce){.lp-glass{animation:none}}
@@ -1128,7 +1129,7 @@ function normRefCode(code) { return String(code || '').toUpperCase().replace(/[\
 function userByRefCode(code) { const c = normRefCode(code); return c ? Store.data.users.find(u => u.role !== 'admin' && normRefCode(refCode(u)) === c) || null : null; }
 function refLink(u) { return location.href.split('#')[0] + '#/register?ref=' + refCode(u); }
 /* Badge « Plantation GreenFlow » : donné par l'administrateur aux producteurs de la plantation familiale. */
-function plantationBadge(u, small) { return u && u.plantation ? `<span class="badge green plant-badge" title="Produits de la plantation GreenFlow"><i class="fa-solid fa-leaf"></i>${small ? 'Plantation' : 'Plantation GreenFlow'}</span>` : ''; }
+function plantationBadge(u, small) { if (u && u.role === 'admin') return `<span class="badge green plant-badge" title="Acheté directement dans les champs des villages par GreenFlow"><i class="fa-solid fa-tractor"></i>${small ? 'Direct village' : 'Direct du village · GreenFlow'}</span>`; return u && u.plantation ? `<span class="badge green plant-badge" title="Produits de la plantation GreenFlow"><i class="fa-solid fa-leaf"></i>${small ? 'Plantation' : 'Plantation GreenFlow'}</span>` : ''; }
 /* Panier de la semaine, composé par l'administrateur. */
 function weeklyBasket() {
   const b = commerce().basket || {}; const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ p: Store.product(i.productId), qty: clampInt(i.qty, 1, 1000) })).filter(i => i.p && i.p.status === 'active' && i.p.quantity > 0).map(i => ({ p: i.p, qty: Math.min(i.qty, i.p.quantity) }));
@@ -2052,7 +2053,7 @@ const Cloud = {
 function refreshIfIdle() {
   const a = document.activeElement, h = parseHash();
   const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  const formPage = ['register', 'login', 'contact', 'ai'].includes(h.name) || (h.name === 'dashboard' && ['product-form', 'profile'].includes(h.param)) || (h.name === 'admin' && h.param === 'settings');
+  const formPage = ['register', 'login', 'contact', 'ai'].includes(h.name) || (h.name === 'dashboard' && ['product-form', 'profile'].includes(h.param)) || (h.name === 'admin' && ['settings', 'product-form'].includes(h.param));
   if (typing || formPage || $('#modal-root').innerHTML) { try { renderChrome(); } catch (e) { /* ignore */ } return; }
   render();
 }
@@ -2159,7 +2160,7 @@ const Auth = {
   },
   setSession(userId) { try { LS.setItem(CONFIG.sessionKey, JSON.stringify({ userId, at: Date.now() })); } catch (e) { /* bloqué */ } },
   logout() { try { LS.removeItem(CONFIG.sessionKey); } catch (e) { /* ignore */ } if (Cloud.on() && Cloud.tok) { Cloud.clearTok(); Cloud.forgetPrivate(); } },
-  displayName(u) { return u ? (u.role === 'producer' && u.farmName ? u.farmName : u.name) : ''; },
+  displayName(u) { return u ? (u.role === 'producer' && u.farmName ? u.farmName : u.role === 'admin' ? 'GreenFlow' : u.name) : ''; },
   async createUser({ id, role, name, email, password, whatsapp, location, farmName }) {
     const salt = newSalt();
     const u = { id: id || Store.newId('u'), role, name, email: email.toLowerCase(), salt, password: await hashPw(password, salt), phone: whatsapp || '', whatsapp: whatsapp || '', location, createdAt: Date.now(), status: 'active', subscription: { plan: 'basic' }, following: [], avatar: '', cover: '' };
@@ -2502,7 +2503,7 @@ function renderFooter() {
         ${c.hours ? `<li><i class="fa-regular fa-clock"></i>&nbsp; ${esc(c.hours)}</li>` : ''}
         <li><a href="${contactMailto()}"><i class="fa-solid fa-envelope"></i>&nbsp; Nous écrire par email</a></li></ul></div>
     </div>
-    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v19-12b</span></span></div>
+    <div class="footer-bottom"><span>© ${new Date().getFullYear()} GreenFlow · Douala, Cameroun</span><span>Du champ du village à votre cuisine. <span style="opacity:.55">· v20</span></span></div>
   </div>`;
 }
 
@@ -2523,7 +2524,7 @@ function productCard(p) {
       <div class="price">${fcfa(p.price)} <small>/ ${esc(p.unit)}</small></div>
       <div class="row xs muted" style="gap:10px;margin:4px 0 2px">${(() => { const r = ratingOf(p.id); return r.n ? stars(r.avg, r.n) : ''; })()}<span><i class="fa-solid fa-thumbs-up"></i> ${(p.likes || []).length}</span><span><i class="fa-regular fa-comment"></i> ${productReviews(p.id).length}</span></div>
       <div class="pmeta">
-        <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}${pr && pr.plantation ? ' ' + plantationBadge(pr, true) : ''}</span>
+        <span><i class="fa-solid fa-tractor"></i>${esc(pr ? Auth.displayName(pr) : 'Producteur')}${pr && (pr.plantation || pr.role === 'admin') ? ' ' + plantationBadge(pr, true) : ''}</span>
         <span><i class="fa-solid fa-boxes-stacked"></i>${num(p.quantity)} ${esc(p.unit)} disponible(s)</span>
       </div>
       <div class="pcard-actions">
@@ -2552,10 +2553,17 @@ function viewShop(user) {
   const fresh = pubs.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
   const producers = Store.producers().map(u => ({ u, s: producerStats(u.id) })).sort((a, b) => b.s.views - a.s.views).slice(0, 4);
   const first = esc(((user.name || '').split(' ')[0]) || '');
-  return `<section class="shop-top"><div class="container shop-top-in">
-      <div><h1>Bonjour ${first}</h1><p>Produits frais des champs de nos villages, moins chers qu'au marché. ${deliveryText()}.</p></div>
+  const village = pubs.filter(p => { const u = Store.user(p.producerId); return u && u.role === 'admin'; });
+  const isAdmin = user.role === 'admin';
+  return `<section class="shop-top shop-hero" style="background-image:linear-gradient(100deg,rgba(2,44,34,.92) 0%,rgba(4,78,59,.78) 48%,rgba(4,78,59,.25) 100%),url('${onlinePhoto('basket', 1600)}')"><div class="container shop-top-in">
+      <div><span class="hs-kicker"><i class="fa-solid fa-location-dot"></i>${esc(commerce().zone || 'Douala')} · livré chez vous</span><h1>Bonjour ${first}</h1><p>Produits frais achetés directement dans les champs des villages, moins chers qu'au marché. ${deliveryText()}.</p></div>
       <form class="shop-search" data-form="home-search" role="search"><i class="fa-solid fa-magnifying-glass"></i><input name="q" placeholder="Tomates, plantain, poisson…" aria-label="Rechercher un produit" autocomplete="off"><button class="btn btn-primary" type="submit">Rechercher</button></form>
-    </div></section>
+    </div><span class="hs-credit">Photo d'illustration</span></section>
+  <div class="trust-band"><div class="container trust-band-in"><span><i class="fa-solid fa-tractor"></i>Acheté au village</span><span><i class="fa-solid fa-tags"></i>Moins cher qu'au marché</span><span><i class="fa-solid fa-truck-fast"></i>Livré à ${esc(commerce().zone || 'Douala')}</span><span><i class="fa-solid fa-coins"></i>Payé à la livraison</span></div></div>
+  ${isAdmin ? `<section class="section tight" style="padding-bottom:0"><div class="container"><div class="shop-sell"><div><b><i class="fa-solid fa-camera"></i> Remplissez votre boutique</b><span>Publiez les produits que vous achetez au village, avec une vraie photo prise avec votre téléphone. Ils apparaissent ici pour tous les clients.</span></div><a class="btn btn-primary" href="#/admin/product-form"><i class="fa-solid fa-plus"></i>Publier un produit</a></div></div></section>` : ''}
+  ${village.length ? `<section class="section tight"><div class="container">
+      <div class="section-head"><div><span class="kicker"><i class="fa-solid fa-tractor"></i> Direct du village</span><h2>Les produits GreenFlow</h2><p>Achetés par notre équipe directement aux cultivateurs, puis livrés chez vous.</p></div><a href="#/market" class="btn btn-ghost">Tout voir <i class="fa-solid fa-arrow-right"></i></a></div>
+      <div class="grid-products">${village.slice(0, 8).map(productCard).join('')}</div></div></section>` : ''}
 
   <section class="section tight">
     <div class="container">
@@ -2572,7 +2580,7 @@ function viewShop(user) {
   <section class="section tight">
     <div class="container">
       <div class="section-head"><div><span class="kicker">Sélection</span><h2>Produits populaires</h2><p>Les produits les plus vus et les plus aimés en ce moment.</p></div><a href="#/market" class="btn btn-ghost">Ouvrir le marché <i class="fa-solid fa-arrow-right"></i></a></div>
-      ${featured.length ? `<div class="grid-products">${featured.map(productCard).join('')}</div>` : emptyState('fa-seedling', 'Aucun produit pour le moment', 'Les premiers produits publiés apparaîtront ici.', user.role === 'admin' ? '' : '<button class="btn btn-primary" data-action="become-producer">Publier le premier produit</button>')}
+      ${featured.length ? `<div class="grid-products">${featured.map(productCard).join('')}</div>` : emptyState('fa-seedling', 'Aucun produit pour le moment', 'Les premiers produits publiés apparaîtront ici.', isAdmin ? '<a class="btn btn-primary" href="#/admin/product-form"><i class="fa-solid fa-camera"></i>Publier le premier produit</a>' : '')}
     </div>
   </section>
 
@@ -2694,9 +2702,9 @@ function openProductModal(id, countView = true, imgIndex = 0) {
         <dt>Disponible</dt><dd>${p.quantity > 0 ? `<span class="badge green">${num(p.quantity)} ${esc(p.unit)} en stock</span>` : '<span class="badge red">Rupture de stock</span>'}</dd>
         <dt>Conservation</dt><dd>${esc(storageOf(p.storage).name)}</dd><dt>Publié le</dt><dd>${fmtDate(p.createdAt)}</dd><dt>Vues</dt><dd>${num(p.views)}</dd>
       </dl>
-      ${pr ? `<a class="producer-mini" href="#/producer/${pr.id}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b> ${plantationBadge(pr)}<br><span class="small muted">${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
+      ${pr ? `<a class="producer-mini" href="${pr.role === 'producer' ? '#/producer/' + pr.id : '#/market'}" style="color:inherit">${avatarHtml(pr, 'md')}<span style="flex:1;min-width:0"><b>${esc(Auth.displayName(pr))}</b> ${plantationBadge(pr)}<br><span class="small muted">${plural(st.products, 'produit', 'produits')} · ${plural(st.followers, 'abonné', 'abonnés')}</span></span><span class="btn btn-ghost btn-sm">Profil <i class="fa-solid fa-chevron-right"></i></span></a>${!own && user && pr.role === 'producer' ? `<button class="btn ${(user.following || []).includes(pr.id) ? 'btn-outline' : 'btn-primary'} btn-sm mt-1" data-action="toggle-follow" data-id="${pr.id}" data-refresh="modal" data-pid="${p.id}">${(user.following || []).includes(pr.id) ? '<i class="fa-solid fa-check"></i>Abonné au fermier' : "<i class=\"fa-solid fa-plus\"></i>S'abonner au fermier"}</button>` : ''}` : ''}
       ${greenflowDeliveryBox()}
-      ${own ? `<div class="row mt-2"><a class="btn btn-primary" href="#/dashboard/product-form?id=${p.id}"><i class="fa-solid fa-pen"></i>Modifier le produit</a></div>` : `
+      ${own ? `<div class="row mt-2"><a class="btn btn-primary" href="${user.role === 'admin' ? '#/admin' : '#/dashboard'}/product-form?id=${p.id}"><i class="fa-solid fa-pen"></i>Modifier le produit</a></div>` : `
       <div class="row mt-2"><div class="qty" role="group" aria-label="Quantité">
         <button type="button" data-action="qty-step" data-target="pd-qty" data-step="-1" aria-label="Diminuer">−</button>
         <input id="pd-qty" type="number" min="1" max="${Math.max(1, p.quantity)}" value="1" aria-label="Quantité en ${esc(p.unit)}">
@@ -3239,19 +3247,7 @@ function producerDashboard(r, user) {
         <div class="card card-pad"><div class="card-title">Produits les plus vus</div>${barList(mine.slice().sort((a, b) => b.views - a.views).slice(0, 5).map(p => ({ label: p.name, value: p.views })))}</div></div>
       <div class="card card-pad mt-3"><div class="card-title">Commandes récentes <a href="#/dashboard/orders" class="btn btn-ghost btn-sm">Tout voir</a></div>${myOrders.length ? myOrders.slice(0, 3).map(o => orderCard(o, user, 'producer')).join('') : emptyState('fa-receipt', 'Aucune commande', 'Les commandes de vos clients apparaîtront ici.')}</div>`;
   }
-  if (tab === 'products') {
-    const limit = listingLimit(user); const activeN = mine.filter(p => p.status === 'active').length;
-    c = dashTitle('Mes produits', `${plural(mine.length, 'produit', 'produits')} · ${activeN} actif(s)`, '<a href="#/dashboard/product-form" class="btn btn-primary"><i class="fa-solid fa-plus"></i>Ajouter</a>') +
-      (mine.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Fraîcheur</th><th>Prix</th><th>Stock</th><th>Vues</th><th>Visibilité</th><th>Actions</th></tr></thead><tbody>
-      ${mine.sort((a, b) => b.createdAt - a.createdAt).map(p => `<tr>
-        <td><div class="t-prod"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span><b>${esc(p.name)}</b><br><span class="xs muted">${plural(productImages(p).length, 'photo', 'photos')}</span></span></div></td>
-        <td>${freshBadge(p) || '<span class="xs muted">—</span>'}${p.quality ? `<br><span class="xs muted">IA : ${p.quality.score}/100</span>` : ''}</td><td>${fcfa(p.price)}<span class="xs muted"> / ${esc(p.unit)}</span></td>
-        <td><div class="row" style="flex-wrap:nowrap;gap:6px"><label class="sr-only" for="stk-${p.id}">Stock de ${esc(p.name)}</label><input id="stk-${p.id}" class="input" type="number" min="0" max="1000000" value="${p.quantity}" style="width:96px;min-height:36px;padding:6px 10px"><button class="btn btn-outline btn-xs" data-action="save-stock" data-id="${p.id}" title="Enregistrer le stock" aria-label="Enregistrer le stock"><i class="fa-solid fa-floppy-disk"></i></button></div></td>
-        <td>${num(p.views)}</td>
-        <td><label class="row" style="gap:8px;flex-wrap:nowrap"><span class="switch"><input type="checkbox" ${p.status === 'active' ? 'checked' : ''} data-change="toggle-product-status" data-id="${p.id}" aria-label="Visible sur la marketplace"><span></span></span><span class="xs">${p.status === 'active' ? 'Visible' : 'Masqué'}</span></label></td>
-        <td><div class="actions"><button class="btn btn-ghost btn-xs" data-action="open-product" data-id="${p.id}" aria-label="Aperçu"><i class="fa-regular fa-eye"></i></button><a class="btn btn-ghost btn-xs" href="#/dashboard/product-form?id=${p.id}" aria-label="Modifier"><i class="fa-solid fa-pen"></i></a><button class="btn btn-danger btn-xs" data-action="delete-product" data-id="${p.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button></div></td></tr>`).join('')}</tbody></table></div>`
-      : emptyState('fa-seedling', 'Aucun produit', 'Ajoutez votre premier produit pour commencer à vendre.', '<a href="#/dashboard/product-form" class="btn btn-primary">Ajouter un produit</a>'));
-  }
+  if (tab === 'products') c = myProductsView(user, mine);
   if (tab === 'product-form') c = productForm(user, r.query.get('id'));
   if (tab === 'orders') {
     const f = UI.producerOrderStatus; const list = f === 'all' ? myOrders : myOrders.filter(o => o.status === f);
@@ -3289,14 +3285,30 @@ function uploaderHtml() {
   return `${list.map((src, i) => `<div class="up-thumb">${img(src, 'Photo ' + (i + 1), 'photo')}${i === 0 ? '<span class="badge dark cover">Principale</span>' : `<button type="button" class="mk" data-action="img-main" data-i="${i}" title="Définir comme photo principale" aria-label="Définir comme photo principale"><i class="fa-solid fa-star"></i></button>`}<button type="button" class="x" data-action="img-remove" data-i="${i}" aria-label="Retirer la photo"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}
     ${list.length < CONFIG.maxProductImages ? `<button type="button" class="dropzone" data-action="pick-images" data-target="product"><i class="fa-solid fa-camera"></i>Ajouter des photos<span class="xs muted" style="font-weight:500">${list.length}/${CONFIG.maxProductImages}</span></button>` : ''}`;
 }
+function myProductsView(user, mine) {
+  const fb = user.role === 'admin' ? '#/admin/product-form' : '#/dashboard/product-form'; let c = '';
+    const limit = listingLimit(user); const activeN = mine.filter(p => p.status === 'active').length;
+    c = dashTitle(user.role === 'admin' ? 'Produits GreenFlow (village)' : 'Mes produits', `${plural(mine.length, 'produit', 'produits')} · ${activeN} actif(s)`, '<a href="' + fb + '" class="btn btn-primary"><i class="fa-solid fa-plus"></i>Ajouter</a>') +
+      (mine.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Produit</th><th>Fraîcheur</th><th>Prix</th><th>Stock</th><th>Vues</th><th>Visibilité</th><th>Actions</th></tr></thead><tbody>
+      ${mine.sort((a, b) => b.createdAt - a.createdAt).map(p => `<tr>
+        <td><div class="t-prod"><span class="thumb">${img(cover(p), p.name, catOf(p.category).id)}</span><span><b>${esc(p.name)}</b><br><span class="xs muted">${plural(productImages(p).length, 'photo', 'photos')}</span></span></div></td>
+        <td>${freshBadge(p) || '<span class="xs muted">—</span>'}${p.quality ? `<br><span class="xs muted">IA : ${p.quality.score}/100</span>` : ''}</td><td>${fcfa(p.price)}<span class="xs muted"> / ${esc(p.unit)}</span></td>
+        <td><div class="row" style="flex-wrap:nowrap;gap:6px"><label class="sr-only" for="stk-${p.id}">Stock de ${esc(p.name)}</label><input id="stk-${p.id}" class="input" type="number" min="0" max="1000000" value="${p.quantity}" style="width:96px;min-height:36px;padding:6px 10px"><button class="btn btn-outline btn-xs" data-action="save-stock" data-id="${p.id}" title="Enregistrer le stock" aria-label="Enregistrer le stock"><i class="fa-solid fa-floppy-disk"></i></button></div></td>
+        <td>${num(p.views)}</td>
+        <td><label class="row" style="gap:8px;flex-wrap:nowrap"><span class="switch"><input type="checkbox" ${p.status === 'active' ? 'checked' : ''} data-change="toggle-product-status" data-id="${p.id}" aria-label="Visible sur la marketplace"><span></span></span><span class="xs">${p.status === 'active' ? 'Visible' : 'Masqué'}</span></label></td>
+        <td><div class="actions"><button class="btn btn-ghost btn-xs" data-action="open-product" data-id="${p.id}" aria-label="Aperçu"><i class="fa-regular fa-eye"></i></button><a class="btn btn-ghost btn-xs" href="${fb}?id=${p.id}" aria-label="Modifier"><i class="fa-solid fa-pen"></i></a><button class="btn btn-danger btn-xs" data-action="delete-product" data-id="${p.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button></div></td></tr>`).join('')}</tbody></table></div>`
+      : emptyState('fa-seedling', 'Aucun produit', 'Ajoutez votre premier produit pour commencer à vendre.', '<a href="' + fb + '" class="btn btn-primary">Ajouter un produit</a>'));
+  return c;
+}
 function productForm(user, editId) {
+  const back = user.role === 'admin' ? '#/admin/my-products' : '#/dashboard/products';
   const p = editId ? Store.product(editId) : null;
-  if (editId && (!p || p.producerId !== user.id)) return emptyState('fa-ban', 'Produit introuvable', 'Vous ne pouvez modifier que vos propres produits.', '<a href="#/dashboard/products" class="btn btn-primary">Retour</a>');
+  if (editId && (!p || p.producerId !== user.id)) return emptyState('fa-ban', 'Produit introuvable', 'Vous ne pouvez modifier que vos propres produits.', `<a href="${back}" class="btn btn-primary">Retour</a>`);
   const formKey = p ? p.id : 'new';
   if (UI.formKey !== formKey) { UI.formKey = formKey; UI.formImages = p ? productImages(p).slice() : []; UI.formQuality = p && p.quality ? { ...p.quality } : null; UI.formVideoFrames = null; }
   const today = new Date().toISOString().slice(0, 10);
   const v = p || { name: '', category: '', description: '', price: '', quantity: '', unit: 'kg', storage: 'ambiant', harvestedAt: Date.now() };
-  return dashTitle(p ? 'Modifier le produit' : 'Ajouter un produit', p ? esc(p.name) : 'Une description claire et de bonnes photos donnent confiance aux acheteurs.', '<a href="#/dashboard/products" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i>Retour</a>') + `
+  return dashTitle(p ? 'Modifier le produit' : 'Ajouter un produit', p ? esc(p.name) : user.role === 'admin' ? 'Un produit acheté au village par GreenFlow : prenez une vraie photo avec votre téléphone, mettez le prix et la quantité.' : 'Une description claire et de bonnes photos donnent confiance aux acheteurs.', `<a href="${back}" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i>Retour</a>`) + `
   <form class="grid-2" data-form="product" data-id="${p ? p.id : ''}" novalidate>
     <div class="card card-pad"><div class="form-grid">
       <div class="field full"><label for="pf-name">Nom du produit <span class="req">*</span></label><input id="pf-name" name="name" maxlength="60" value="${esc(v.name)}" placeholder="ex. Banane plantain"></div>
@@ -3487,12 +3499,12 @@ function cloudCardHtml() {
 }
 function viewAdmin(r, user) {
   const d = Store.data; const openReports = d.reports.filter(x => x.status === 'open').length; const unread = d.messages.filter(m => !m.read).length;
-  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: d.orders.filter(o => ['pending', 'accepted', 'pickedup'].includes(o.status)).length }, { id: 'earnings', label: 'Mes gains', icon: 'fa-coins' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
+  const tabs = [{ id: 'overview', label: "Vue d'ensemble", icon: 'fa-gauge' }, { id: 'my-products', label: 'Mes produits (village)', icon: 'fa-basket-shopping' }, { id: 'product-form', label: 'Ajouter un produit', icon: 'fa-plus' }, { id: 'users', label: 'Utilisateurs', icon: 'fa-users' }, { id: 'products', label: 'Produits', icon: 'fa-seedling' }, { id: 'orders', label: 'Commandes', icon: 'fa-receipt', count: d.orders.filter(o => ['pending', 'accepted', 'pickedup'].includes(o.status)).length }, { id: 'earnings', label: 'Mes gains', icon: 'fa-coins' }, { id: 'reports', label: 'Signalements', icon: 'fa-flag', count: openReports }, { id: 'messages', label: 'Messages', icon: 'fa-envelope', count: unread }, { id: 'ai', label: 'Intelligence artificielle', icon: 'fa-robot' }, { id: 'settings', label: 'Paramètres', icon: 'fa-gear' }];
   const tab = tabs.some(t => t.id === r.param) ? r.param : 'overview';
   const paid = d.users.filter(u => plan(u) !== 'basic'); let c = '';
   if (tab === 'overview') {
     const gmv = d.orders.filter(o => o.status === 'delivered').reduce((s, o) => s + o.total, 0);
-    c = dashTitle('Vue d\'ensemble de la plateforme', 'Chiffres en direct.') +
+    c = dashTitle('Vue d\'ensemble de la plateforme', 'Chiffres en direct.', '<a href="#/admin/product-form" class="btn btn-primary"><i class="fa-solid fa-camera"></i>Publier un produit du village</a>') +
       `<div class="kpis">${kpi('fa-users', d.users.length, 'Utilisateurs')}${kpi('fa-tractor', d.users.filter(u => u.role === 'producer').length, 'Producteurs', 'blue')}${kpi('fa-seedling', d.products.length, 'Produits', 'amber')}${kpi('fa-receipt', d.orders.length, 'Commandes', 'purple')}</div>
       <div class="kpis">${kpi('fa-coins', fcfa(gmv), 'Ventes livrées')}${kpi('fa-heart', d.products.reduce((s, p) => s + (p.likes || []).length, 0), "J'aime", 'amber')}${kpi('fa-comment', (d.reviews || []).length, 'Avis', 'purple')}${kpi('fa-flag', openReports, 'Signalements ouverts', 'blue')}</div>
       <div class="grid-2"><div class="card card-pad"><div class="card-title">Commandes — 14 derniers jours</div>${lineChart(dailySeries(d.orders, 14, () => 1), 'Commandes par jour')}</div><div class="card card-pad"><div class="card-title">Commandes par statut</div>${barList(Object.keys(STATUS_META).map(s => ({ label: STATUS_META[s].label, value: d.orders.filter(o => o.status === s).length })))}</div></div>
@@ -3534,6 +3546,8 @@ function viewAdmin(r, user) {
     const list = d.messages.slice().sort((a, b) => b.at - a.at);
     c = dashTitle('Messages de contact', 'Messages envoyés depuis la page Contact.') + (list.length ? list.map(m => `<div class="order-card"><div class="row between"><div><b>${esc(m.subject)}</b> ${m.read ? '' : '<span class="badge amber">Nouveau</span>'}<br><span class="small muted">${esc(m.name)} · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a> · ${fmtDate(m.at, true)}</span></div><div class="row">${m.read ? '' : `<button class="btn btn-outline btn-xs" data-action="admin-msg-read" data-id="${m.id}">Marquer lu</button>`}<button class="btn btn-danger btn-xs" data-action="admin-msg-delete" data-id="${m.id}" aria-label="Supprimer"><i class="fa-regular fa-trash-can"></i></button></div></div><p class="small mt-1 mb-0" style="white-space:pre-wrap">${esc(m.message)}</p></div>`).join('') : emptyState('fa-envelope', 'Aucun message', 'Les messages de la page Contact apparaîtront ici.'));
   }
+  if (tab === 'my-products') c = myProductsView(user, d.products.filter(p => p.producerId === user.id));
+  if (tab === 'product-form') c = productForm(user, r.query.get('id'));
   if (tab === 'ai') c = adminAIView();
   if (tab === 'settings') {
     const s = d.settings;
@@ -4585,7 +4599,7 @@ const Forms = {
   'producer-search'(f) { UI.producersQ = f.elements.q.value.trim(); render(); },
   'admin-user-search'(f) { UI.adminUserQ = f.elements.q.value.trim(); render(); },
   async product(f) {
-    const u = Auth.current(); if (!u || u.role !== 'producer') return toast('Seuls les producteurs peuvent gérer des produits.', 'error');
+    const u = Auth.current(); if (!u || !['producer', 'admin'].includes(u.role)) return toast('Seuls les vendeurs peuvent gérer des produits.', 'error'); const back = u.role === 'admin' ? '#/admin/my-products' : '#/dashboard/products';
     if (!await validate(f, { name: [V.req('Entrez le nom du produit.'), V.len(3, 60)], category: [V.req('Choisissez une catégorie.')], unit: [V.req()], price: [V.int(1, 10000000)], quantity: [V.int(0, 1000000)], harvestedAt: [V.req('Indiquez la date de récolte.'), v => new Date(v + 'T12:00').getTime() > Date.now() + DAY ? 'La date ne peut pas être dans le futur.' : null], description: [V.req('Ajoutez une description.'), V.len(10, 800)] })) return;
     const el = f.elements; const images = (UI.formImages || []).slice(0, CONFIG.maxProductImages);
     if (!images.length) { toast('Ajoutez au moins une vraie photo de votre produit (touchez « Ajouter des photos » : appareil photo ou galerie).', 'error'); const b = f.querySelector('[data-action="pick-images"]'); if (b) b.scrollIntoView({ block: 'center' }); return; }
@@ -4594,14 +4608,14 @@ const Forms = {
     if (id) {
       const p = Store.product(id); if (!p || p.producerId !== u.id) return toast('Produit introuvable.', 'error');
       removeImages(productImages(p).filter(r => !images.includes(r)));
-      Object.assign(p, data, { updatedAt: Date.now() }); Store.save(); UI.formKey = null; toast('Produit mis à jour.'); go('#/dashboard/products');
+      Object.assign(p, data, { updatedAt: Date.now() }); Store.save(); UI.formKey = null; toast('Produit mis à jour.'); go(back);
     } else {
       const limit = listingLimit(u); const activeN = Store.data.products.filter(p => p.producerId === u.id && p.status === 'active').length;
       if (activeN >= limit) return toast(`Votre formule permet ${limit} annonces actives. Masquez un produit ou changez de formule.`, 'warn');
       const np = { id: Store.newId('p'), producerId: u.id, ...data, likes: [], views: 0, sold: 0, status: 'active', createdAt: Date.now(), updatedAt: Date.now() };
       Store.data.products.push(np);
       Store.data.users.filter(x => (x.following || []).includes(u.id)).forEach(x => notify(x.id, `Nouveau chez ${Auth.displayName(u)}`, `${np.name} — ${fcfa(np.price)} / ${np.unit}.`, '#/market?p=' + np.id, 'fa-seedling'));
-      Store.save(); UI.formKey = null; toast('Produit publié sur la marketplace !'); go('#/dashboard/products');
+      Store.save(); UI.formKey = null; toast('Produit publié sur la marketplace !'); go(back);
     }
   },
   async profile(f) {
@@ -4798,7 +4812,7 @@ document.addEventListener('keydown', e => {
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   }
 });
-window.addEventListener('hashchange', () => { if (parseHash().name !== 'dashboard' || parseHash().param !== 'product-form') { UI.formKey = null; UI.formVideoFrames = null; } render(); });
+window.addEventListener('hashchange', () => { if (!['dashboard', 'admin'].includes(parseHash().name) || parseHash().param !== 'product-form') { UI.formKey = null; UI.formVideoFrames = null; } render(); });
 window.addEventListener('storage', e => { if ((e.key === CONFIG.storageKey || e.key === CONFIG.sessionKey) && !UI.aiBusy) { Store.load(); render(); } });
 
 /* ---- démarrage ---- */
